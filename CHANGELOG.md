@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — 0.2.2
+
+### Fixed (Linux, pendiente de probar en la laptop con CachyOS)
+- **AppImage en blanco en Wayland** (`EGL_BAD_PARAMETER` con Mesa nuevo):
+  al arrancar como AppImage en Wayland, la app se relanza una vez con
+  `LD_PRELOAD` de la `libwayland-client` del sistema (el mismo arreglo que
+  funcionó a mano). Se hace en tiempo de ejecución (`wayland_fix.rs`), sin
+  tocar el AppImage, para que la firma del actualizador siga valiendo. No
+  actúa fuera de AppImage, en X11 ni con `GDK_BACKEND=x11`, y los procesos
+  hijos (Java, TShock, playit) no heredan el `LD_PRELOAD`.
+- **Actualizar con el `.deb` fallaba con "Permiso denegado"**: ahora la app
+  detecta que está instalada como paquete del sistema (canal `linux-system`)
+  y, cuando hay versión nueva, lo explica y ofrece "Abrir descargas" en vez
+  de intentar reemplazarse.
+
 ## 0.2.1 — 2026-12-07
 
 Primera versión que se instala sola desde la app (actualizador de la 0.2.0).

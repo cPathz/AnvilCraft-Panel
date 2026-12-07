@@ -5,6 +5,16 @@
     import { toast } from "$lib/runes/toast.svelte";
     import { _ } from "svelte-i18n";
     import { appState } from "$lib/runes/store.svelte";
+    import { openUrl } from "@tauri-apps/plugin-opener";
+
+    const RELEASES_URL = "https://github.com/cPathz/AnvilCraft-Panel/releases/latest";
+    // .deb en Linux: no se puede instalar desde la app, solo abrir descargas.
+    const manual = $derived(appState.appInfo.distChannel === 'linux-system');
+
+    async function openDownloads() {
+        await openUrl(RELEASES_URL);
+        if (!isForced) show = false;
+    }
 
     let update = $state<any>(null);
     let isForced = $state(false);
@@ -143,6 +153,12 @@
                 <pre class="text-xs text-zinc-400 font-mono whitespace-pre-wrap leading-relaxed font-medium">{releaseNotes}</pre>
             </div>
 
+            {#if manual}
+                <p class="text-xs text-amber-300/90 leading-relaxed bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                    {$_('settings.update_manual_linux')}
+                </p>
+            {/if}
+
             {#if downloading}
                 <div class="mt-2 space-y-2">
                     <div class="flex justify-between text-[11px] font-medium uppercase tracking-wider">
@@ -175,6 +191,13 @@
                     <div class="flex-1 py-2 bg-zinc-800 text-zinc-400 text-xs font-bold rounded-lg text-center border border-white/5">
                         Esperando actualización de la Store...
                     </div>
+                {:else if manual}
+                    <button 
+                        onclick={openDownloads}
+                        class="flex-1 py-2 {isForced ? 'bg-red-600 hover:bg-red-500 shadow-red-900/20 w-full' : 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/20'} text-white text-xs font-bold rounded-lg transition-all shadow-lg active:scale-95"
+                    >
+                        {$_('settings.open_downloads')}
+                    </button>
                 {:else}
                     <button 
                         onclick={handleInstall}

@@ -3,11 +3,23 @@
     import { check } from "@tauri-apps/plugin-updater";
     import { relaunch } from "@tauri-apps/plugin-process";
     import { toast } from "$lib/runes/toast.svelte";
+    import { appState } from "$lib/runes/store.svelte";
+    import { openUrl } from "@tauri-apps/plugin-opener";
+
+    const RELEASES_URL = "https://github.com/cPathz/AnvilCraft-Panel/releases/latest";
 
     let { update = $bindable(), onDone } = $props<{
         update: any;
         onDone: () => void;
     }>();
+
+    // .deb en Linux: no se puede instalar desde la app, solo abrir descargas.
+    const manual = $derived(appState.appInfo.distChannel === 'linux-system');
+
+    async function openDownloads() {
+        await openUrl(RELEASES_URL);
+        onDone();
+    }
 
     let downloading = $state(false);
     let downloadProgress = $state(0);
@@ -74,6 +86,11 @@
                 <p class="text-zinc-300 text-sm leading-relaxed">
                     {$_('settings.update_available_desc')}
                 </p>
+                {#if manual}
+                    <p class="text-amber-300/90 text-xs leading-relaxed bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                        {$_('settings.update_manual_linux')}
+                    </p>
+                {/if}
             </div>
 
             {#if downloading}
@@ -102,10 +119,10 @@
                     {$_('instance_detail.btn_cancel')}
                 </button>
                 <button 
-                    onclick={handleInstall}
+                    onclick={manual ? openDownloads : handleInstall}
                     class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-lg transition-all shadow-lg shadow-blue-900/20 active:scale-95"
                 >
-                    {$_('settings.install_update')}
+                    {manual ? $_('settings.open_downloads') : $_('settings.install_update')}
                 </button>
             {:else}
                 <div class="flex items-center gap-2 text-zinc-500 text-xs font-medium py-2">

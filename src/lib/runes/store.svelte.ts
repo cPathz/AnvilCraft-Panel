@@ -69,7 +69,7 @@ class AppState {
         version: "",
         tag: "Beta",
         isEvalCopy: false,
-        distChannel: 'standalone' as 'standalone' | 'msix'
+        distChannel: 'standalone' as 'standalone' | 'msix' | 'linux-system'
     });
 
     // Update Data

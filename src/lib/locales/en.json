@@ -229,6 +229,8 @@
     "updates_desc": "Check for new versions of AnvilCraft Panel",
     "check_updates": "Check for Updates",
     "view_releases": "View releases on GitHub",
+    "update_manual_linux": "You installed AnvilCraft with a system package (.deb), so it can't update itself. Get the new .deb from the downloads page, or use the AppImage, which updates itself.",
+    "open_downloads": "Open downloads",
     "checking_updates": "Checking...",
     "no_updates": "You are on the latest version",
     "update_available": "Update Available",

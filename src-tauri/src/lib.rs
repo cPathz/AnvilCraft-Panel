@@ -12,6 +12,7 @@ pub mod runtime;
 pub mod security;
 pub mod settings;
 pub mod modules;
+pub mod wayland_fix;
 
 
 use notify::{Watcher, RecursiveMode, Event};

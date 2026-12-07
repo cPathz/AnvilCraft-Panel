@@ -1,6 +1,6 @@
 # Saves en la nube: que cualquiera del grupo pueda hostear
 
-> **Estado:** análisis (2026-11-24). Nada programado. Pedido de Luis: "ligar
+> **Estado:** análisis (2026-11-24, ampliado el 2026-12-07 en §9). Nada programado. Pedido de Luis: "ligar
 > los saves a Yandex, Google Drive o un servidor de archivos, para que si
 > jugamos 5 amigos cualquiera pueda hostear, y si uno no está, otro siga
 > desde donde nos quedamos".
@@ -210,6 +210,100 @@ mezcla (no se puede mezclar un mundo): guarda los dos y el grupo elige
 - ¿Cuántas versiones viejas guardar?
 - ¿Cuánto tiempo sin latido para que el candado venza?
 
+## 9. Actualización 2026-12-07: nubes, grupo de amigos y referencias
+
+### 9.1 Dos usos distintos
+
+| Uso | Qué es | Dificultad |
+|---|---|---|
+| **A. Copias en la nube** | cada usuario respalda **sus** mundos en **su** nube (extiende las copias automáticas de `COPIAS_MUNDOS.md`) | baja |
+| **B. Mundo del grupo** | varios amigos comparten un mundo y cualquiera puede hostear (§1-§4) | alta: carpeta compartida entre cuentas distintas + candado |
+
+Orden propuesto: **A primero**, B después reutilizando lo de A.
+
+### 9.2 Proveedores, revisados el 2026-12-07
+
+| Proveedor | Gratis | Para AnvilCraft | Detalle |
+|---|---|---|---|
+| **Google Drive** | 15 GB | ✅ A; B con un paso extra | `drive.file` es **no sensible**: la app puede pasar a producción **sin verificación ni auditoría** [V: docs]. En modo "prueba" las sesiones vencen a los **7 días** [V: docs]: hay que publicarla. Para B, una carpeta compartida no aparece sola: cada invitado la elige **una vez** con el selector de Google (Picker) [V: docs + DED] |
+| **OneDrive** | 5 GB [NV] | ✅ A y B | registro de app gratis, sirve para cuentas personales [V: docs]; tiene carpeta de la app (permiso mínimo). Para B (carpetas compartidas) pide un permiso más amplio y muestra "editor no verificado" hasta verificar la app [NV] |
+| **Dropbox** | 2 GB | 🟡 | modo desarrollo hasta 500 usuarios; al llegar a 50 hay **2 semanas** para pedir producción o se congela [V: docs]. Carpetas compartidas piden permiso completo |
+| **Yandex Disk** | 5 GB | 🟡 | API REST con carpeta de la app (`cloud_api:disk.app_folder`) [V: docs]; posibles problemas de pago o acceso según el país [DED] |
+| **pCloud** | ~10 GB [NV] | 🟡 | OAuth para apps de terceros; dos servidores de API (EE.UU. y Europa) según dónde se registró el usuario [V: docs] |
+| **Koofr** | 10 GB | 🟡 bueno para B | europeo; **WebDAV** con contraseña de app aparte [3ro]. WebDAV trae candado real (`LOCK`, `If-Match`) |
+| **MEGA** | 20 GB | ❌ **descartado** | sin API oficial para apps de terceros; trata a rclone como herramienta no autorizada y **bloquea cuentas**, también de pago (reportes de 2026) [3ro] |
+| Backblaze B2 / Cloudflare R2 | ~10 GB | 🟡 usuarios técnicos | llaves de acceso, no "iniciar sesión" |
+
+**Las nubes no necesitan servidor propio** (a diferencia de la key de socio de
+playit, `TUNELES.md` §10): el identificador OAuth de una app de escritorio
+está pensado para ir dentro del programa; lo que protege es que **cada
+usuario inicia sesión con su cuenta** y da su permiso.
+
+**Integración:** API directa para Google Drive y OneDrive (liviano, sin
+dependencias) + **WebDAV genérico** (Koofr, Nextcloud, server propio). rclone
+sigue siendo opción para muchos proveedores, pero pesa ~60 MB y su client ID
+compartido está saturado: habría que registrar los nuestros [3ro].
+
+### 9.3 Flujo "dueño + invitados" (B, con Google Drive)
+
+Una sola vez:
+1. **El dueño** (Ana): "Compartir mundo en la nube" → inicia sesión → la app
+   crea `AnvilCraft – <mundo>` en **su** Drive y sube el mundo.
+2. Ana escribe los correos de los invitados → la app les da permiso de
+   edición. Como la app creó la carpeta, puede compartirla con `drive.file`
+   [DED, probar].
+3. **Los invitados** (Beto, Carla): "Unirse a mundo compartido" → inician
+   sesión con **su** cuenta → eligen la carpeta una vez en el Picker.
+
+Cada sesión de juego: **Tomar** (candado + bajar + arrancar server y túnel; la
+dirección queda en el candado para que los demás la vean) → jugar →
+**Soltar** (apagar, subir versión nueva, quitar candado). Detalle en §4.
+
+| Tema | Cómo queda |
+|---|---|
+| Cuentas | cada uno la suya; nadie comparte contraseñas |
+| Espacio | en Drive cuenta para **quien sube** cada archivo [NV]; se guardan las últimas N versiones |
+| Candado | Drive no tiene candado real: `candado.json` + latidos (§4). Suficiente para grupos chicos; WebDAV es más sólido |
+| Si el dueño borra la carpeta | los invitados pierden el mundo compartido: cada uno conserva copia local |
+
+### 9.4 Referencia: ServerSync (solo ideas y modelo de negocio)
+
+> **Regla:** se anota como **referencia**. No se copia su interfaz, textos,
+> diseño ni flujo de pantallas; solo ideas generales y el modelo de negocio.
+
+App de escritorio de otra empresa que hace "mundo compartido en la nube" para
+varios juegos de Steam (observado en uso real el 2026-12-07):
+
+| Aspecto | Cómo lo resuelven |
+|---|---|
+| Identidad | cuenta de **Steam** |
+| Nube | **propia** (no la del usuario); el dueño activa la sincronización y la controla |
+| Compartir | el dueño invita; el invitado no puede cambiar lo que gestiona el dueño |
+| Dirección pública | **relay propio** (como playit) |
+| Sin dirección | lobby de Steam |
+| Modelo de negocio | plan gratis **solo local**; planes mensuales de pago que suman nube y direcciones públicas (por cantidad de direcciones) |
+
+**Ideas concretas que sirven para AnvilCraft** (a resolver con diseño propio):
+
+1. Historial de versiones del mundo con **autor** de cada subida y opción de
+   volver a una anterior.
+2. Indicar si la copia local y la de la nube **están al día** o cuál es más
+   nueva.
+3. **Liberar espacio en la PC** dejando el mundo solo en la nube y bajarlo al
+   volver a usarlo.
+4. Separar lo que **solo el dueño** puede cambiar de lo que el invitado puede
+   hacer.
+5. Mostrar a los demás **quién está hosteando ahora**.
+
+**Modelo de negocio, comparado:**
+
+| | ServerSync | AnvilCraft (plan) |
+|---|---|---|
+| Nube | propia, de pago | la del usuario (Drive/OneDrive/WebDAV), gratis |
+| Relay | propio, de pago | playit con la cuenta de cada usuario, gratis |
+| Costo de infraestructura | alto (por eso cobran) | ninguno |
+| Si algún día hay plan de pago | — | sería este mismo modelo (nube + relay propios), como opción, nunca bloqueando lo local |
+
 ## Fuentes (leídas el 2026-11-24)
 
 - Yandex Disk API, acceso y permisos: https://yandex.com/dev/disk-api/doc/en/concepts/quickstart
@@ -219,3 +313,15 @@ mezcla (no se puede mezclar un mundo): guarda los dos y el grupo elige
 - Google Drive `appDataFolder` (no se comparte): https://developers.google.com/workspace/drive/api/guides/appdata
 - WebDAV (`LOCK`, condicionales): https://datatracker.ietf.org/doc/html/rfc4918
 - Nextcloud `files_lock`: https://github.com/nextcloud/files_lock
+
+Agregadas el 2026-12-07 (§9):
+
+- Google: tokens en modo prueba (7 días): https://support.google.com/cloud/answer/15549945 · producción: https://developers.google.com/identity/protocols/oauth2/production-readiness/overview · scopes mínimos: https://support.google.com/cloud/answer/13807380
+- Dropbox, desarrollo y producción: https://www.dropbox.com/developers/reference/developer-guide
+- OneDrive, registro de app: https://learn.microsoft.com/en-us/onedrive/developer/rest-api/getting-started/app-registration · autorización: https://learn.microsoft.com/en-us/onedrive/developer/rest-api/getting-started/graph-oauth
+- Yandex Disk, carpetas de app: https://yandex.ru/dev/disk-api/doc/en/concepts/app-folders
+- pCloud, autenticación: https://docs.pcloud.com/methods/intro/authentication.html
+- Koofr WebDAV (3ro): https://forums.zotero.org/discussion/comment/357607
+- MEGA y rclone: https://rclone.org/mega/ · https://forum.rclone.org/t/e-mail-from-support-mega-nex-may-explain-why-so-many-people-have-trouble-with-mega/26445 · https://forum.rclone.org/t/unable-to-access-my-mega-pro1-paid-account-via-rclone-accounts-rclone-banned/53526
+- rclone, client ID saturado: https://forum.rclone.org/t/rclones-gdrive-api-limit-exhausted/40590
+- Otros proyectos de "mundo compartido" (referencia): SharedWorld https://modrinth.com/mod/sharedworld · Share World https://modrinth.com/mod/share-world

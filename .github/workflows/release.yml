@@ -88,13 +88,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ inputs.modulos && format('privado-modulos-{0}', github.run_number) || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}
-          releaseName: ${{ inputs.modulos && format('PRIVADO - con módulos (playit + IA) - NO PUBLICAR - corrida {0}', github.run_number) || format('AnvilCraft Panel {0}', github.ref_name) }}
-          releaseBody: ${{ inputs.modulos && 'Compilación PRIVADA con los módulos agent-bridge e internet-playit. NO PUBLICAR: las apps instaladas se actualizarían a esta versión. No trae latest.json.' || 'Cambios: ver CHANGELOG.md. Windows: el instalador .exe. Linux: el .AppImage (darle permiso de ejecución) o el .deb.' }}
+          tagName: "${{ inputs.modulos && format('privado-modulos-{0}', github.run_number) || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}"
+          releaseName: "${{ inputs.modulos && format('PRIVADO - con módulos (playit + IA) - NO PUBLICAR - corrida {0}', github.run_number) || format('AnvilCraft Panel {0}', github.ref_name) }}"
+          releaseBody: "${{ inputs.modulos && 'Compilación PRIVADA con los módulos agent-bridge e internet-playit. NO PUBLICAR: las apps instaladas se actualizarían a esta versión. No trae latest.json.' || 'Cambios: ver CHANGELOG.md. Windows: el instalador .exe. Linux: el .AppImage (darle permiso de ejecución) o el .deb.' }}"
           releaseDraft: true
           prerelease: false
-          includeUpdaterJson: ${{ !inputs.modulos }}
-          args: --bundles ${{ matrix.bundles }}${{ inputs.modulos && ' --features agent-bridge,internet-playit' || '' }}
+          includeUpdaterJson: "${{ !inputs.modulos }}"
+          args: "--bundles ${{ matrix.bundles }}${{ inputs.modulos && ' --features agent-bridge,internet-playit' || '' }}"
 
       # En la compilación privada no: los artifacts los baja cualquiera.
       - name: Guardar instaladores en la corrida

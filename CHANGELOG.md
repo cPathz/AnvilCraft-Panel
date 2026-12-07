@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] — 0.2.2
+## 0.2.2 — 2026-12-07
+
+Arreglos de Linux: AppImage en Wayland, aviso para el .deb, entorno limpio
+para los programas que abre el AppImage, Forge con Java portátil y playit
+para Linux (módulo opcional).
 
 ### Fixed (Linux, pendiente de probar en la laptop con CachyOS)
 - **AppImage en blanco en Wayland** (`EGL_BAD_PARAMETER` con Mesa nuevo):

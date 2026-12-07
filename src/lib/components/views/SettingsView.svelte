@@ -12,6 +12,13 @@
     import { invoke } from "@tauri-apps/api/core";
     import { open } from "@tauri-apps/plugin-dialog";
     import { listen } from "@tauri-apps/api/event";
+    import { openUrl } from "@tauri-apps/plugin-opener";
+
+    // El actualizador está apagado (`createUpdaterArtifacts: false`, sin
+    // endpoints ni firma). Mientras tanto el botón abre la página de Releases.
+    // Al activarlo (claves de firma + endpoint), poner esto en true.
+    const UPDATER_ENABLED = false;
+    const RELEASES_URL = "https://github.com/cPathz/AnvilCraft-Panel/releases";
 
     let checking = $state(false);
     let pendingUpdate = $state<any>(null);
@@ -28,6 +35,10 @@
     let importReport = $state<ImportReset[] | null>(null);
 
     async function checkUpdates() {
+        if (!UPDATER_ENABLED) {
+            await openUrl(RELEASES_URL);
+            return;
+        }
         try {
             checking = true;
             lastCheck = false;
@@ -201,7 +212,7 @@
                                 {$_('settings.checking_updates')}
                             {:else}
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                {$_('settings.check_updates')}
+                                {UPDATER_ENABLED ? $_('settings.check_updates') : $_('settings.view_releases')}
                             {/if}
                         </button>
 

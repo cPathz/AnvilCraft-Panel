@@ -24,7 +24,7 @@
   },
   "home": {
     "welcome": "Bienvenido a AnvilCraft",
-    "subtitle_1": "Gestiona tus servidores locales de Minecraft",
+    "subtitle_1": "Gestiona tus servidores locales de Minecraft y Terraria",
     "subtitle_2": "Simple, rápido y potente.",
     "create": "Crear nueva instancia",
     "update_restart_warning": "Esta acción reiniciará la aplicación para aplicar los cambios.",
@@ -226,6 +226,7 @@
     "updates_title": "Actualizaciones",
     "updates_desc": "Busca nuevas versiones de AnvilCraft Panel",
     "check_updates": "Buscar Actualizaciones",
+    "view_releases": "Ver versiones en GitHub",
     "checking_updates": "Buscando...",
     "no_updates": "Ya tienes la última versión",
     "update_available": "Actualización Disponible",

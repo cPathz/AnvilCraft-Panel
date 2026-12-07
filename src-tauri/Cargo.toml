@@ -56,6 +56,11 @@ async-stream = { version = "0.3", optional = true }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell"] }
 
+# Linux: PR_SET_PDEATHSIG para que los auxiliares mueran con el panel (el
+# equivalente al "job" de Windows). Ya estaba en Cargo.lock por otras deps.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [profile.release]
 panic = "abort" # Reduce binary size
 codegen-units = 1 # Better optimizations

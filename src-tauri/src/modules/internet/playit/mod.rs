@@ -1,9 +1,12 @@
 //! Proveedor **playit.gg** (`docs/TUNELES.md` §7-§9).
 //!
-//! - El agente es `playitd.exe` v2.0.2 (el oficial, firmado), bajado con
-//!   **URL, tamaño y SHA-256 fijos** y **reverificado antes de cada
-//!   arranque**. Corre como proceso auxiliar del runtime: sin ventana y, si el
-//!   panel se cae, Windows lo mata (`runtime::helpers`).
+//! - El agente es `playitd` v2.0.2 (el oficial): en Windows
+//!   `playitd-windows-x86_64-signed.exe`, en Linux x86_64 `playit-linux-amd64`
+//!   (es `playitd` compilado estático, TUNELES §11). Se baja con **URL,
+//!   tamaño y SHA-256 fijos** y se **reverifica antes de cada arranque**.
+//!   Corre como proceso auxiliar del runtime: sin ventana y, si el panel se
+//!   cae, el sistema lo mata (`runtime::helpers`). En otros sistemas no hay
+//!   agente y el módulo no se ofrece.
 //! - **Vincular** la cuenta lo hace el panel solo, sin `playit.exe`: genera
 //!   un código, el usuario lo aprueba en `playit.gg/claim/<código>` y el
 //!   panel cambia el código por la clave (`/claim/setup` + `/claim/exchange`,
@@ -27,25 +30,60 @@ use api::{Api, ApiError, ClaimSetup};
 pub const HELPER_NAME: &str = "internet.playit";
 
 pub const AGENT_VERSION: &str = "2.0.2";
-const AGENT_URL: &str =
-    "https://github.com/playit-cloud/playit-agent/releases/download/v2.0.2/playitd-windows-x86_64-signed.exe";
-/// Releídos en la API de GitHub el 2026-11-22 y medidos en la copia bajada
-/// el 2026-11-24 (TUNELES §6.3, §7.4b).
-const AGENT_SIZE: u64 = 7_848_544;
-const AGENT_SHA256: &str = "6e62da9f56a3bcf72e0c62c29e94609c847cc9b110c460f68b20035525985238";
+
+/// Un archivo del agente publicado por playit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AgentFile {
+    pub url: &'static str,
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
+/// Windows x86_64. Releídos en la API de GitHub el 2026-11-22 y medidos en la
+/// copia bajada el 2026-11-24 (TUNELES §6.3, §7.4b).
+const AGENT_WINDOWS_X64: AgentFile = AgentFile {
+    url: "https://github.com/playit-cloud/playit-agent/releases/download/v2.0.2/playitd-windows-x86_64-signed.exe",
+    size: 7_848_544,
+    sha256: "6e62da9f56a3bcf72e0c62c29e94609c847cc9b110c460f68b20035525985238",
+};
+
+/// Linux x86_64 (`playitd` estático, musl). `digest` de la API de GitHub y
+/// medidos en la copia bajada el 2026-12-07 (TUNELES §11).
+const AGENT_LINUX_X64: AgentFile = AgentFile {
+    url: "https://github.com/playit-cloud/playit-agent/releases/download/v2.0.2/playit-linux-amd64",
+    size: 8_927_824,
+    sha256: "9d27a8dbb4d2d8a7107fcabfa33028c789a30a64c97a36447fe4afb94e08dde9",
+};
+
+/// El agente para un sistema y arquitectura (`std::env::consts`), si hay.
+pub fn agent_for(os: &str, arch: &str) -> Option<AgentFile> {
+    match (os, arch) {
+        ("windows", "x86_64") => Some(AGENT_WINDOWS_X64),
+        ("linux", "x86_64") => Some(AGENT_LINUX_X64),
+        _ => None,
+    }
+}
+
+/// El agente para este sistema, si playit publica uno que sepamos usar.
+pub fn agent_file() -> Option<AgentFile> {
+    agent_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+/// Si el túnel de playit se puede usar en este sistema.
+pub fn is_supported() -> bool {
+    agent_file().is_some()
+}
+
+const NO_AGENT: &str = "playit has no agent for this system (only Windows and Linux x86_64)";
 
 /// Cada cuánto se pregunta a playit si ya se aprobó el vínculo.
 pub const CLAIM_POLL: Duration = Duration::from_secs(2);
 /// Cuánto se espera, como mucho, a que el usuario apruebe en el navegador.
 pub const CLAIM_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
-pub fn agent_expected() -> Expected {
-    Expected {
-        url: AGENT_URL.to_string(),
-        size: AGENT_SIZE,
-        size_tolerance: 0,
-        sha256: AGENT_SHA256.to_string(),
-    }
+pub fn agent_expected() -> Result<Expected, String> {
+    let a = agent_file().ok_or(NO_AGENT)?;
+    Ok(Expected { url: a.url.to_string(), size: a.size, size_tolerance: 0, sha256: a.sha256.to_string() })
 }
 
 /// Dónde guarda sus cosas este proveedor: `<AppData>/modules/internet/playit/`.
@@ -59,7 +97,7 @@ impl PlayitPaths {
         Self { dir: app_data.join("modules").join("internet").join("playit") }
     }
     pub fn agent_exe(&self) -> PathBuf {
-        self.dir.join(format!("playitd-{AGENT_VERSION}.exe"))
+        self.dir.join(format!("playitd-{AGENT_VERSION}{}", std::env::consts::EXE_SUFFIX))
     }
     pub fn secret(&self) -> PathBuf {
         self.dir.join("playit.toml")
@@ -213,18 +251,66 @@ pub async fn ensure_agent(
     progress: &mut (dyn FnMut(u64, u64) + Send),
 ) -> Result<PathBuf, String> {
     let exe = paths.agent_exe();
-    let e = agent_expected();
+    let e = agent_expected()?;
     if !download::is_verified(&exe, &e) {
         let _ = fs::remove_file(&exe);
         download::download_verified(http, &e, &exe, progress).await?;
     }
+    make_executable(&exe)?;
     Ok(exe)
 }
 
+/// En Linux/macOS un archivo bajado no se puede ejecutar hasta darle permiso.
+/// 0755: lo ejecuta cualquiera, lo cambia solo el dueño.
+fn make_executable(path: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(path).map_err(|e| e.to_string())?.permissions().mode();
+        if mode & 0o7777 != 0o755 {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+        }
+    }
+    let _ = path;
+    Ok(())
+}
+
 /// El canal local de este agente: uno por panel, así dos paneles abiertos
-/// no hablan con el agente del otro.
+/// no hablan con el agente del otro. Windows: un named pipe.
 pub fn pipe_name() -> String {
     format!(r"\\.\pipe\anvilfork-playit-{}", std::process::id())
+}
+
+/// Largo máximo de la ruta de un socket Unix (`sun_path` son 108 bytes con
+/// el 0 final; se deja margen).
+pub const MAX_SOCKET_PATH: usize = 100;
+
+/// Linux: un socket en un **archivo**, nunca uno abstracto (`@nombre`):
+/// playitd solo controla quién se conecta si el socket es un archivo
+/// (TUNELES §11.2). Primero `$XDG_RUNTIME_DIR` (`/run/user/<uid>`, carpeta
+/// privada del usuario), si no la carpeta del módulo, si no la temporal.
+pub fn unix_socket_path(runtime_dir: Option<&str>, module_dir: &Path, temp_dir: &Path, pid: u32) -> String {
+    let name = format!("anvilcraft-playit-{pid}.sock");
+    let mut options: Vec<PathBuf> = Vec::new();
+    if let Some(r) = runtime_dir.filter(|r| r.starts_with('/')) {
+        options.push(Path::new(r).join(&name));
+    }
+    options.push(module_dir.join(&name));
+    options.push(temp_dir.join(&name));
+    options
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .find(|p| p.len() <= MAX_SOCKET_PATH && !p.starts_with('@'))
+        .unwrap_or_else(|| format!("/tmp/{name}"))
+}
+
+/// El canal local para este sistema.
+pub fn socket_path(paths: &PlayitPaths) -> String {
+    if cfg!(windows) {
+        return pipe_name();
+    }
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok().filter(|r| Path::new(r).is_dir());
+    unix_socket_path(runtime.as_deref(), &paths.dir, &std::env::temp_dir(), std::process::id())
 }
 
 /// Cómo se arranca `playitd`. La clave va por **archivo** (`--secret-path`),
@@ -245,13 +331,14 @@ pub fn start_agent(helpers: &HelperProcesses, paths: &PlayitPaths) -> Result<u32
     if read_secret(&paths.secret()).is_none() {
         return Err("playit is not linked on this PC".into());
     }
-    if !download::is_verified(&paths.agent_exe(), &agent_expected()) {
+    if !download::is_verified(&paths.agent_exe(), &agent_expected()?) {
         return Err("The playit agent is missing or does not match its SHA-256: not started".into());
     }
     if let Some(pid) = helpers.pid(HELPER_NAME) {
         return Ok(pid);
     }
-    helpers.start(HELPER_NAME, &agent_spec(paths, &pipe_name()))
+    make_executable(&paths.agent_exe())?;
+    helpers.start(HELPER_NAME, &agent_spec(paths, &socket_path(paths)))
 }
 
 pub fn stop_agent(helpers: &HelperProcesses) {

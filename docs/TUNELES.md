@@ -1219,6 +1219,10 @@ nada a la PC, porque el código ya demuestra que la cuenta es del usuario.
 
 ## 11. playit en Linux (investigado el 2026-12-07)
 
+**Estado: implementado el 2026-12-07** (§11.2, puntos 1-4, más el cierre
+con el panel por `PR_SET_PDEATHSIG` en `runtime/helpers.rs`). Falta la
+prueba real de §11.3.
+
 **Conclusión: se puede, y es un cambio chico.** Hoy el panel solo baja
 `playitd-windows-x86_64-signed.exe`, así que en Linux el túnel no arranca
 ("Exec format error"). Pero playit sí publica `playitd` para Linux, con los
@@ -1238,7 +1242,8 @@ mismos argumentos que ya usa el panel.
 Datos del archivo (API de GitHub, `digest` calculado por GitHub al subirlo):
 `playit-linux-amd64`, 8 927 824 bytes, SHA-256
 `9d27a8dbb4d2d8a7107fcabfa33028c789a30a64c97a36447fe4afb94e08dde9`.
-Falta medirlo en una copia bajada (como se hizo con el de Windows, §7.4b).
+Medido en una copia bajada el 2026-12-07: coinciden tamaño y SHA-256, y es
+un ELF (ejecutable de Linux).
 
 ### 11.2 Lo que cambia en el panel
 

@@ -12,6 +12,10 @@
 //! - **En Windows** cada proceso entra en un "job" con
 //!   `KILL_ON_JOB_CLOSE`: si el panel se cierra, aunque sea de golpe, Windows
 //!   los mata. Un túnel nunca queda abierto sin el panel.
+//! - **En Linux** se arrancan con `PR_SET_PDEATHSIG = SIGKILL` desde un hilo
+//!   propio que vive lo que el panel (la señal llega cuando muere el *hilo*
+//!   que creó el proceso, no el proceso entero: por eso no puede ser un hilo
+//!   de tokio que se recicle).
 //! - Nunca se espera ni se mata con el lock tomado (lección B6).
 
 use std::collections::HashMap;
@@ -129,7 +133,11 @@ impl HelperProcesses {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
-        let mut child = cmd.spawn().map_err(|e| format!("Could not start helper {name}: {e}"))?;
+        #[cfg(target_os = "linux")]
+        let spawned = linux_spawn::spawn(cmd);
+        #[cfg(not(target_os = "linux"))]
+        let spawned = cmd.spawn();
+        let mut child = spawned.map_err(|e| format!("Could not start helper {name}: {e}"))?;
         #[cfg(windows)]
         if let Err(e) = job.assign(&child) {
             let _ = child.kill();
@@ -180,6 +188,63 @@ impl HelperProcesses {
 impl Drop for HelperProcesses {
     fn drop(&mut self) {
         self.stop_all();
+    }
+}
+
+/// Linux: arranque con `PR_SET_PDEATHSIG` desde un hilo que nunca termina.
+#[cfg(target_os = "linux")]
+mod linux_spawn {
+    use std::io;
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command};
+    use std::sync::mpsc::{channel, Sender};
+    use std::sync::{Mutex, OnceLock};
+
+    type Job = (Command, Sender<io::Result<Child>>);
+
+    fn spawner() -> &'static Mutex<Sender<Job>> {
+        static TX: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+        TX.get_or_init(|| {
+            let (tx, rx) = channel::<Job>();
+            std::thread::Builder::new()
+                .name("helper-spawner".into())
+                .spawn(move || {
+                    for (mut cmd, reply) in rx {
+                        let _ = reply.send(spawn_here(&mut cmd));
+                    }
+                })
+                .expect("helper-spawner thread");
+            Mutex::new(tx)
+        })
+    }
+
+    fn spawn_here(cmd: &mut Command) -> io::Result<Child> {
+        let parent = std::process::id() as libc::pid_t;
+        // SAFETY: entre fork y exec solo se llaman prctl y getppid, que son
+        // seguras en ese momento (async-signal-safe).
+        unsafe {
+            cmd.pre_exec(move || {
+                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0, 0, 0) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                // El panel murió antes del prctl: no arrancar huérfano.
+                if libc::getppid() != parent {
+                    return Err(io::Error::other("panel exited before the helper started"));
+                }
+                Ok(())
+            });
+        }
+        cmd.spawn()
+    }
+
+    pub fn spawn(cmd: Command) -> io::Result<Child> {
+        let (tx, rx) = channel();
+        spawner()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .send((cmd, tx))
+            .map_err(|_| io::Error::other("helper spawner is gone"))?;
+        rx.recv().map_err(|_| io::Error::other("helper spawner is gone"))?
     }
 }
 

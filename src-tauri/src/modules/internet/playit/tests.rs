@@ -235,10 +235,50 @@ fn el_agente_no_arranca_sin_clave_ni_con_un_exe_cambiado() {
     assert!(start_agent(&helpers, &paths).unwrap_err().contains("SHA-256"));
     assert!(!helpers.is_running(HELPER_NAME));
     // La clave nunca va en los argumentos.
-    let spec = agent_spec(&paths, &pipe_name());
+    let spec = agent_spec(&paths, &socket_path(&paths));
     assert!(spec.args.iter().all(|a| !a.to_string_lossy().contains(CLAVE)));
     assert!(spec.args.iter().any(|a| a == "--secret-path"));
     let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn hay_agente_para_windows_y_linux_x64_y_nada_mas() {
+    let w = agent_for("windows", "x86_64").unwrap();
+    assert!(w.url.ends_with("/v2.0.2/playitd-windows-x86_64-signed.exe"));
+    let l = agent_for("linux", "x86_64").unwrap();
+    assert!(l.url.ends_with("/v2.0.2/playit-linux-amd64"));
+    assert_ne!(w.sha256, l.sha256);
+    for a in [w, l] {
+        assert!(a.url.starts_with("https://github.com/playit-cloud/playit-agent/releases/download/v2.0.2/"));
+        assert_eq!(a.sha256.len(), 64);
+        assert!(a.sha256.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+    // Sin agente: macOS, ARM, 32 bits.
+    for (os, arch) in [("macos", "aarch64"), ("macos", "x86_64"), ("linux", "aarch64"), ("windows", "x86"), ("linux", "arm")] {
+        assert_eq!(agent_for(os, arch), None, "{os} {arch}");
+    }
+    // Este build (Windows x64 o Linux x64) sí tiene.
+    assert_eq!(is_supported(), agent_expected().is_ok());
+}
+
+#[test]
+fn el_socket_de_linux_es_un_archivo_privado_y_corto() {
+    let m = Path::new("/home/u/.local/share/com.anvilcraft.panel/modules/internet/playit");
+    let t = Path::new("/tmp");
+    // Primero /run/user/<uid>.
+    assert_eq!(unix_socket_path(Some("/run/user/1000"), m, t, 42).replace(std::path::MAIN_SEPARATOR, "/"), "/run/user/1000/anvilcraft-playit-42.sock");
+    // Sin XDG_RUNTIME_DIR (o relativo): la carpeta del módulo.
+    let en_modulo = format!("{}/anvilcraft-playit-42.sock", m.display()).replace(std::path::MAIN_SEPARATOR, "/");
+    assert_eq!(unix_socket_path(None, m, t, 42).replace(std::path::MAIN_SEPARATOR, "/"), en_modulo);
+    assert_eq!(unix_socket_path(Some("run/user/1000"), m, t, 42).replace(std::path::MAIN_SEPARATOR, "/"), en_modulo);
+    // Carpeta del módulo demasiado larga: la temporal.
+    let largo = Path::new("/home/un-usuario-con-un-nombre-muy-largo/.local/share/com.anvilcraft.panel/modules/internet/playit");
+    let r = unix_socket_path(None, largo, t, 42).replace(std::path::MAIN_SEPARATOR, "/");
+    assert_eq!(r, "/tmp/anvilcraft-playit-42.sock");
+    // Nunca abstracto ni más largo que el límite.
+    for r in [unix_socket_path(Some("/run/user/1000"), m, t, u32::MAX), unix_socket_path(None, largo, largo, 1)] {
+        assert!(!r.starts_with('@') && r.len() <= MAX_SOCKET_PATH, "{r}");
+    }
 }
 
 /// Prueba real con el agente de desarrollo (TUNELES §7.4b), desde la raíz
@@ -256,7 +296,7 @@ async fn prueba_real_playit() {
 
     let http = reqwest::Client::new();
     let exe = ensure_agent(&http, &paths, &mut |_, _| {}).await.unwrap();
-    assert!(download::is_verified(&exe, &agent_expected()));
+    assert!(download::is_verified(&exe, &agent_expected().unwrap()));
 
     let a = Api::new(http, API_BASE, Some(clave));
     let rd = a.rundata().await.unwrap();

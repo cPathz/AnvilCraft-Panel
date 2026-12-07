@@ -27,9 +27,21 @@ All notable changes to this project will be documented in this file.
   Java instalado fallaba aunque hubiera Java portátil. Ahora usa el Java de
   la app primero, como el resto de instaladores.
 
+
+### Added
+- **Túnel playit en Linux x86_64** (módulo opcional `internet-playit`, que
+  todavía no entra en los builds publicados): se baja `playit-linux-amd64`
+  (es `playitd` estático; tamaño y SHA-256 medidos el 2026-12-07), se le da
+  permiso de ejecución, y el canal local es un socket en archivo dentro de
+  `/run/user/<uid>` (nunca uno abstracto, que playitd no protege). En
+  sistemas sin agente (macOS, ARM) el módulo no se ofrece. TUNELES §11.
+- **Linux: los procesos auxiliares mueren con el panel** (`PR_SET_PDEATHSIG`
+  desde un hilo propio), como el "job" de Windows: un túnel no queda abierto
+  si el panel se cierra de golpe.
+
 ### Pendiente en Linux (sin arreglar)
-- **Túnel playit**: solo descarga el agente de Windows (`.exe`); en Linux no
-  puede arrancar. Hay que ocultarlo o bajar `playit-linux-amd64`.
+- **Túnel playit**: falta probarlo en la laptop (necesita un build con
+  `--features internet-playit`).
 - **Terraria** (oficial, TShock, tModLoader): solo se instala la versión de
   Windows. Hay que ocultarlo en Linux o soportar los paquetes de Linux.
 - **Borrar instancia** en Linux es definitivo (no va a la papelera).

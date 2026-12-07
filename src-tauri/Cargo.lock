@@ -63,6 +63,7 @@ dependencies = [
  "flate2",
  "fs_extra",
  "futures-util",
+ "libc",
  "notify",
  "once_cell",
  "rayon",

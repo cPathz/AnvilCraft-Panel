@@ -36,7 +36,9 @@ pub fn available_modules() -> Vec<&'static str> {
     #[cfg(feature = "agent-bridge")]
     modules.push(agent_bridge::ID);
     #[cfg(feature = "internet-playit")]
-    modules.push(internet::ID);
+    if internet::playit::is_supported() {
+        modules.push(internet::ID);
+    }
     modules
 }
 

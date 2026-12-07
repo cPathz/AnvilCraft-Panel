@@ -1,0 +1,76 @@
+@import "tailwindcss";
+/* JetBrains Mono va DENTRO de la app (paquete @fontsource-variable, OFL),
+   para que la consola se vea igual sin internet. Antes venía de Google Fonts
+   (junto con Poppins, que no se usaba). Se declara con el nombre
+   'JetBrains Mono' porque así lo guardan los ajustes de la consola.
+   Solo latín y latín extendido (español, inglés). */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #223049;
+  color: white;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  /* Ensure default font is nice too */
+}
+
+/* Listas desplegables nativas (<select>): Windows dibuja la lista con fondo
+   claro y heredaba el texto claro del panel, así que quedaba blanco sobre
+   blanco (lo vio Luis). Se fuerza el esquema oscuro en todo el panel. */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #18181b;
+  color: #e4e4e7;
+}
+
+select option:checked {
+  background-color: #3f3f46;
+  color: #ffffff;
+}
+
+.font-jetbrains {
+  font-family: 'JetBrains Mono', monospace;
+  font-feature-settings: "rlig" 1, "calt" 1;
+  /* Enable ligatures explicitly */
+}
+
+/* Custom Scrollbar for Autocomplete */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}

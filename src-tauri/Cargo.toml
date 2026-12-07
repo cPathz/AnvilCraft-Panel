@@ -1,0 +1,67 @@
+[package]
+name = "anvil-craft"
+version = "0.2.0"
+description = "AnvilCraft Panel - game server manager"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "anvil_craft_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1.19.0", features = ["v4", "serde"] }
+chrono = { version = "0.4.42", features = ["serde"] }
+slug = "0.1.6"
+reqwest = { version = "0.11", features = ["json", "stream"] }
+futures-util = "0.3"
+sysinfo = "0.37.2"
+zip = "7.0.0"
+# Ya la traía zip (misma versión): leer el `Info` comprimido de un `.tmod`.
+flate2 = "1.1"
+fs_extra = "1.3.0"
+tauri-plugin-updater = "2.10.1"
+tauri-plugin-process = "2.3.1"
+serde_yaml = "0.9.34"
+toml = "1.1.2"
+rayon = "1.10"
+notify = "8.0.0"
+regex = "1"
+sha2 = "0.10"
+once_cell = "1.19"
+tokio = { version = "1", features = ["process", "io-util", "sync", "rt", "rt-multi-thread", "macros", "time"] }
+async-trait = "0.1"
+axum = { version = "0.7", optional = true }
+async-stream = { version = "0.3", optional = true }
+
+# Procesos auxiliares (runtime/helpers.rs): un "job" de Windows para que los
+# agentes (túneles) mueran con el panel, aunque el panel se cierre de golpe.
+# La misma versión que ya traían otras dependencias (no baja nada nuevo).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell"] }
+
+[profile.release]
+panic = "abort" # Reduce binary size
+codegen-units = 1 # Better optimizations
+lto = true # Link Time Optimization
+opt-level = "s" # Optimize for size
+
+[features]
+# Módulos opcionales (ver src/modules/mod.rs). Ninguno entra por defecto:
+# los builds de release no los incluyen salvo que se pida la feature.
+agent-bridge = ["dep:axum", "dep:async-stream"]
+# Pestaña Internet con el proveedor playit.gg (docs/TUNELES.md §8).
+internet-playit = []

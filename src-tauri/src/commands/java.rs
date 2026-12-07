@@ -86,6 +86,10 @@ fn find_java_executable(dir: &Path) -> Option<PathBuf> {
 
 /// Hosts de los que se aceptan los zips (además, siempre HTTPS).
 const ADOPTIUM_HOSTS: &[&str] = &["github.com"];
+
+/// Formato del paquete de Java: Adoptium y Azul publican `.zip` para
+/// Windows y `.tar.gz` para Linux y macOS.
+const ARCHIVE_EXT: &str = if cfg!(windows) { ".zip" } else { ".tar.gz" };
 const ZULU_HOSTS: &[&str] = &["cdn.azul.com"];
 
 /// Azul publica el tamaño redondeado a la centena (visto 2026-11-22: 43015720
@@ -178,7 +182,7 @@ fn checked_expected(url: &str, size: u64, size_tolerance: u64, sha256: &str, hos
 
 /// Elige el zip correcto de la respuesta de Adoptium (lista de `assets` o
 /// un `release`) y devuelve lo esperado. Sin checksum, no hay descarga.
-fn adoptium_expected(body: &str, image_type: &str, os: &str, arch: &str) -> Result<Expected, String> {
+fn adoptium_expected(body: &str, image_type: &str, os: &str, arch: &str, ext: &str) -> Result<Expected, String> {
     let binaries: Vec<AdoptiumBinary> = match serde_json::from_str::<Vec<AdoptiumAsset>>(body) {
         Ok(list) => list.into_iter().map(|a| a.binary).collect(),
         Err(_) => serde_json::from_str::<AdoptiumRelease>(body)
@@ -189,7 +193,7 @@ fn adoptium_expected(body: &str, image_type: &str, os: &str, arch: &str) -> Resu
         .into_iter()
         .filter(|b| b.image_type == image_type && b.os == os && b.architecture == arch && b.jvm_impl == "hotspot")
         .filter_map(|b| b.package)
-        .find(|p| p.name.ends_with(".zip") && p.link.ends_with(&p.name))
+        .find(|p| p.name.ends_with(ext) && p.link.ends_with(&p.name))
         .ok_or("Adoptium has no matching Java package")?;
     let checksum = pkg.checksum.as_deref().ok_or("Adoptium did not publish a checksum: not downloaded")?;
     checked_expected(&pkg.link, pkg.size, ADOPTIUM_SIZE_TOLERANCE, checksum, ADOPTIUM_HOSTS)
@@ -209,7 +213,8 @@ async fn fetch_and_install(
 ) -> Result<PathBuf, String> {
     let version_dir = runtimes.join("java").join(dir_name);
     let work = runtimes.join(".tmp-java");
-    let zip_path = work.join(format!("{dir_name}-{}.zip", unique_suffix()));
+    let ext = if expected.url.ends_with(".tar.gz") { "tar.gz" } else { "zip" };
+    let zip_path = work.join(format!("{dir_name}-{}.{ext}", unique_suffix()));
     let installed = async {
         download_verified(client, expected, &zip_path, on_progress).await?;
         on_extract();
@@ -285,7 +290,7 @@ async fn adoptium_resolve(client: &reqwest::Client, version: u8) -> Result<Expec
         return Err(format!("Adoptium API returned error: {}", response.status()));
     }
     let body = response.text().await.map_err(|e| e.to_string())?;
-    adoptium_expected(&body, image_type, os, arch)
+    adoptium_expected(&body, image_type, os, arch, ARCHIVE_EXT)
 }
 
 #[derive(Deserialize, Debug, Clone, serde::Serialize)]
@@ -363,12 +368,12 @@ fn zulu_detail_url(package_uuid: &str) -> Result<String, String> {
 
 /// Lo esperado del paquete elegido, según su detalle. El detalle tiene que
 /// ser del mismo paquete (mismo nombre y URL) y traer hash y tamaño.
-fn zulu_expected(chosen: &ZuluPackage, detail: &ZuluPackageDetail) -> Result<Expected, String> {
+fn zulu_expected(chosen: &ZuluPackage, detail: &ZuluPackageDetail, ext: &str) -> Result<Expected, String> {
     if detail.name != chosen.name || detail.download_url != chosen.download_url {
         return Err("Zulu package details do not match the chosen package".into());
     }
-    if !detail.name.ends_with(".zip") || !detail.download_url.ends_with(&detail.name) {
-        return Err("Zulu package is not a zip".into());
+    if !detail.name.ends_with(ext) || !detail.download_url.ends_with(&detail.name) {
+        return Err(format!("Zulu package is not a {ext} file"));
     }
     let sha = detail.sha256_hash.as_deref().ok_or("Azul did not publish a checksum: not downloaded")?;
     let size = detail.size.ok_or("Azul did not publish the size: not downloaded")?;
@@ -395,8 +400,8 @@ pub async fn download_zulu_runtime(app: AppHandle, version: u8) -> Result<String
 async fn zulu_resolve(client: &reqwest::Client, version: u8) -> Result<Expected, String> {
     let (os, arch) = target_os_arch("macos");
     let api_url = format!(
-        "https://api.azul.com/metadata/v1/zulu/packages?java_version={}&os={}&arch={}&archive_type=zip&java_package_type=jre&release_status=ga&availability_types=available",
-        version, os, arch
+        "https://api.azul.com/metadata/v1/zulu/packages?java_version={}&os={}&arch={}&archive_type={}&java_package_type=jre&release_status=ga&availability_types=available",
+        version, os, arch, ARCHIVE_EXT.trim_start_matches('.')
     );
 
     let response = client
@@ -425,7 +430,7 @@ async fn zulu_resolve(client: &reqwest::Client, version: u8) -> Result<Expected,
         .json()
         .await
         .map_err(|e| format!("Failed to parse Zulu response: {}", e))?;
-    zulu_expected(pkg, &detail)
+    zulu_expected(pkg, &detail, ARCHIVE_EXT)
 }
 
 /// Find a Java executable to use for running installer JARs (NeoForge/Forge).
@@ -485,10 +490,10 @@ mod tests {
 
     #[test]
     fn adoptium_toma_el_zip_con_su_checksum() {
-        let e = adoptium_expected(&assets("jre", LINK, NAME, 49_108_427, Some(SHA_A)), "jre", "windows", "x64").unwrap();
+        let e = adoptium_expected(&assets("jre", LINK, NAME, 49_108_427, Some(SHA_A)), "jre", "windows", "x64", ".zip").unwrap();
         assert_eq!(e, Expected { url: LINK.into(), size: 49_108_427, sha256: SHA_A.into(), size_tolerance: 0 });
         // Checksum en mayúsculas: se normaliza.
-        let e = adoptium_expected(&assets("jre", LINK, NAME, 10, Some(&SHA_A.to_uppercase())), "jre", "windows", "x64").unwrap();
+        let e = adoptium_expected(&assets("jre", LINK, NAME, 10, Some(&SHA_A.to_uppercase())), "jre", "windows", "x64", ".zip").unwrap();
         assert_eq!(e.sha256, SHA_A);
     }
 
@@ -500,7 +505,7 @@ mod tests {
                 {{"architecture":"x64","image_type":"jdk","jvm_impl":"openj9","os":"windows","package":{{"link":"https://github.com/a/j9.zip","name":"j9.zip","size":5,"checksum":"{SHA_A}"}}}},
                 {{"architecture":"x64","image_type":"jdk","jvm_impl":"hotspot","os":"windows","package":{{"link":"https://github.com/a/jdk.zip","name":"jdk.zip","size":7,"checksum":"{SHA_A}"}}}}]}}"#
         );
-        let e = adoptium_expected(&body, "jdk", "windows", "x64").unwrap();
+        let e = adoptium_expected(&body, "jdk", "windows", "x64", ".zip").unwrap();
         assert_eq!(e.url, "https://github.com/a/jdk.zip");
         assert_eq!(e.size, 7);
         assert_eq!(adoptium_query(16, "windows", "x64").1, "jdk");
@@ -529,7 +534,7 @@ mod tests {
             ("no es json".to_string(), "parse"),
         ];
         for (body, motivo) in casos {
-            let e = adoptium_expected(&body, "jre", "windows", "x64").unwrap_err();
+            let e = adoptium_expected(&body, "jre", "windows", "x64", ".zip").unwrap_err();
             assert!(e.contains(motivo), "{motivo}: {e}");
         }
     }
@@ -553,7 +558,7 @@ mod tests {
             sha256_hash: Some(SHA_A.into()),
             size: Some(77_244_900),
         };
-        let e = zulu_expected(&jre, &detalle).unwrap();
+        let e = zulu_expected(&jre, &detalle, ".zip").unwrap();
         // Azul redondea el tamaño a la centena: hace falta tolerancia.
         assert!(e.size_tolerance >= 100, "{}", e.size_tolerance);
         assert_eq!(e, Expected { url: jre.download_url.clone(), size: 77_244_900, sha256: SHA_A.into(), size_tolerance: ZULU_SIZE_TOLERANCE });
@@ -566,13 +571,13 @@ mod tests {
             (ZuluPackageDetail { download_url: fx.download_url.clone(), ..detalle.clone() }, "do not match"),
         ];
         for (d, motivo) in malos {
-            let e = zulu_expected(&jre, &d).unwrap_err();
+            let e = zulu_expected(&jre, &d, ".zip").unwrap_err();
             assert!(e.contains(motivo), "{motivo}: {e}");
         }
         // Host que no es el CDN de Azul (lista y detalle de acuerdo).
         let otro = zulu("z.zip", "https://evil.example/z.zip");
         let d = ZuluPackageDetail { download_url: otro.download_url.clone(), name: otro.name.clone(), ..detalle.clone() };
-        assert!(zulu_expected(&otro, &d).unwrap_err().contains("not allowed"));
+        assert!(zulu_expected(&otro, &d, ".zip").unwrap_err().contains("not allowed"));
     }
 
     #[test]
@@ -684,5 +689,20 @@ mod tests {
         assert!(!runtimes.join(".tmp-java").exists());
         assert!(sin_restos(&runtimes.join("java")));
         let _ = fs::remove_dir_all(d);
+    }
+
+    /// En Linux/macOS Adoptium solo publica `.tar.gz`: se elige ese y no el
+    /// `.zip` (que no existe para Linux). Antes, el filtro de `.zip` hacía
+    /// fallar la descarga de Java en Linux sin bajar nada.
+    #[test]
+    fn adoptium_elige_tar_gz_en_linux() {
+        let body = format!(
+            r#"[{{"binary":{{"architecture":"x64","image_type":"jre","jvm_impl":"hotspot","os":"linux",
+            "package":{{"link":"https://github.com/a/OpenJDK21U-jre_x64_linux.tar.gz","name":"OpenJDK21U-jre_x64_linux.tar.gz","size":50,"checksum":"{SHA_A}"}}}}}}]"#
+        );
+        let e = adoptium_expected(&body, "jre", "linux", "x64", ".tar.gz").unwrap();
+        assert!(e.url.ends_with(".tar.gz"));
+        assert!(adoptium_expected(&body, "jre", "linux", "x64", ".zip").unwrap_err().contains("no matching"));
+        assert_eq!(ARCHIVE_EXT, if cfg!(windows) { ".zip" } else { ".tar.gz" });
     }
 }

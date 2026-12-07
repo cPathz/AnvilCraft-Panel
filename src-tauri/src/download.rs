@@ -1,4 +1,4 @@
-//! Descargas **verificadas** y extracción **segura** de zips, genéricas
+//! Descargas **verificadas** y extracción **segura** de zips (y `.tar.gz`), genéricas
 //! (sin Tauri, se prueban sin la app). Los módulos también pueden usarlas
 //! (`modules/mod.rs`, regla 2). Las usan las descargas de Java
 //! (`commands/java.rs`).
@@ -197,7 +197,169 @@ pub fn extract_safe(zip_path: &Path, out: &Path, limits: Limits) -> Result<(), S
     Ok(())
 }
 
-/// Extrae `zip_path` en una carpeta temporal dentro de `work_dir`, comprueba
+/// Extrae `path` (zip o `.tar.gz`, según la extensión) dentro de `out`, con
+/// las defensas de [`extract_safe`] / [`extract_safe_targz`].
+pub fn extract_archive(path: &Path, out: &Path, limits: Limits) -> Result<(), String> {
+    let name = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+        extract_safe_targz(path, out, limits)
+    } else {
+        extract_safe(path, out, limits)
+    }
+}
+
+/// Nombre de una entrada de tar, sin el `./` inicial que ponen algunos
+/// empaquetadores. `None` = la entrada es la raíz misma (`./`).
+fn tar_entry_name<R: Read>(entry: &tar::Entry<R>) -> Result<Option<String>, String> {
+    let raw = String::from_utf8(entry.path_bytes().into_owned())
+        .map_err(|_| "Non UTF-8 name in archive".to_string())?;
+    let mut name = raw.as_str();
+    while let Some(rest) = name.strip_prefix("./") {
+        name = rest;
+    }
+    if name.is_empty() || name == "." {
+        return Ok(None);
+    }
+    if !entry_name_is_plain(name) {
+        return Err(format!("Unsafe path in archive: {raw:?}"));
+    }
+    Ok(Some(name.trim_end_matches('/').to_string()))
+}
+
+/// Un enlace simbólico `entry -> target` solo se acepta si `target` es
+/// relativo y, resuelto desde la carpeta de `entry`, queda **dentro** de la
+/// carpeta de destino.
+fn link_stays_inside(entry: &str, target: &str) -> bool {
+    if target.is_empty() || target.starts_with('/') || target.contains('\\') || target.contains(':') {
+        return false;
+    }
+    let mut depth: Vec<&str> = entry.split('/').collect();
+    depth.pop(); // el propio enlace
+    for part in target.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if depth.pop().is_none() {
+                    return false;
+                }
+            }
+            p if crate::security::is_plain_file_name(p) => depth.push(p),
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Extrae un `.tar.gz` dentro de `out`, con las mismas reglas que
+/// [`extract_safe`]: se revisa **todo** antes de escribir (nada fuera de
+/// `out`, límite de entradas y de tamaño contando lo escrito de verdad).
+///
+/// Diferencias con el zip, porque los Java de Linux/macOS las necesitan:
+/// - Enlaces simbólicos: solo si apuntan **dentro** de `out` (los JRE los
+///   traen en `legal/`). En Windows no se crean.
+/// - Permisos: se conserva el bit de ejecución (`bin/java`), nunca
+///   setuid/setgid/sticky.
+/// - Enlaces duros, dispositivos y demás tipos especiales: se rechaza todo.
+pub fn extract_safe_targz(path: &Path, out: &Path, limits: Limits) -> Result<(), String> {
+    use tar::EntryType;
+    let open = || -> Result<tar::Archive<flate2::read::GzDecoder<fs::File>>, String> {
+        let f = fs::File::open(path).map_err(|e| e.to_string())?;
+        Ok(tar::Archive::new(flate2::read::GzDecoder::new(f)))
+    };
+    let bad = |e: std::io::Error| format!("Invalid tar.gz: {e}");
+
+    // Primera pasada: revisar todo antes de escribir nada.
+    let mut archive = open()?;
+    let (mut count, mut total) = (0usize, 0u64);
+    for entry in archive.entries().map_err(bad)? {
+        let entry = entry.map_err(bad)?;
+        let kind = entry.header().entry_type();
+        if matches!(kind, EntryType::XGlobalHeader | EntryType::XHeader) {
+            continue;
+        }
+        count += 1;
+        if count > limits.max_entries {
+            return Err("Archive has too many entries".into());
+        }
+        let Some(name) = tar_entry_name(&entry)? else { continue };
+        match kind {
+            EntryType::Regular | EntryType::Continuous | EntryType::Directory => {}
+            EntryType::Symlink => {
+                let target = entry
+                    .link_name_bytes()
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .unwrap_or_default();
+                if !link_stays_inside(&name, &target) {
+                    return Err(format!("Link in archive points outside: {name:?}"));
+                }
+            }
+            other => return Err(format!("Entry type not allowed in archive: {other:?} ({name:?})")),
+        }
+        total = total.saturating_add(entry.header().size().map_err(bad)?);
+        if total > limits.max_unpacked {
+            return Err("Archive is too large once unpacked".into());
+        }
+    }
+
+    // Segunda pasada: escribir.
+    fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let mut archive = open()?;
+    let mut written: u64 = 0;
+    for entry in archive.entries().map_err(bad)? {
+        let mut entry = entry.map_err(bad)?;
+        let kind = entry.header().entry_type();
+        if matches!(kind, EntryType::XGlobalHeader | EntryType::XHeader) {
+            continue;
+        }
+        let Some(name) = tar_entry_name(&entry)? else { continue };
+        let target = out.join(&name);
+        match kind {
+            EntryType::Directory => {
+                fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+            }
+            EntryType::Symlink => {
+                let link = entry
+                    .link_name_bytes()
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .unwrap_or_default();
+                // Se vuelve a comprobar: el archivo pudo cambiar entre pasadas.
+                if !link_stays_inside(&name, &link) {
+                    return Err(format!("Link in archive points outside: {name:?}"));
+                }
+                #[cfg(unix)]
+                {
+                    if let Some(parent) = target.parent() {
+                        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                    }
+                    let _ = fs::remove_file(&target);
+                    std::os::unix::fs::symlink(&link, &target).map_err(|e| e.to_string())?;
+                }
+            }
+            EntryType::Regular | EntryType::Continuous => {
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                let mut f = fs::File::create(&target).map_err(|e| e.to_string())?;
+                let room = limits.max_unpacked - written;
+                let n = std::io::copy(&mut (&mut entry).take(room + 1), &mut f).map_err(|e| e.to_string())?;
+                if n > room {
+                    return Err("Archive is too large once unpacked".into());
+                }
+                written += n;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let mode = entry.header().mode().unwrap_or(0o644) & 0o777;
+                    fs::set_permissions(&target, fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())?;
+                }
+            }
+            other => return Err(format!("Entry type not allowed in archive: {other:?} ({name:?})")),
+        }
+    }
+    Ok(())
+}
+
+/// Extrae `zip_path` (zip o `.tar.gz`) en una carpeta temporal dentro de `work_dir`, comprueba
 /// con `ok` que trae lo esperado y solo entonces reemplaza `final_dir`. Si
 /// algo falla, `final_dir` queda como estaba y el temporal se borra.
 pub fn install_dir_atomically(
@@ -209,7 +371,7 @@ pub fn install_dir_atomically(
 ) -> Result<(), String> {
     fs::create_dir_all(work_dir).map_err(|e| e.to_string())?;
     let tmp: PathBuf = work_dir.join(format!("extract-{}", unique_suffix()));
-    let result = extract_safe(zip_path, &tmp, limits).and_then(|()| {
+    let result = extract_archive(zip_path, &tmp, limits).and_then(|()| {
         if !ok(&tmp) {
             return Err("Zip does not have the expected layout".into());
         }
@@ -252,6 +414,52 @@ pub(crate) mod tests {
             }
         }
         w.finish().unwrap();
+    }
+
+    /// Una entrada de un `.tar.gz` de prueba. El nombre se escribe crudo en
+    /// el encabezado (incluso `../x`), para probar las defensas.
+    pub(crate) enum TarItem<'a> {
+        File(&'a str, &'a [u8], u32),
+        Dir(&'a str),
+        Symlink(&'a str, &'a str),
+        HardLink(&'a str, &'a str),
+    }
+
+    pub(crate) fn targz_con(path: &Path, items: &[TarItem]) {
+        fn crudo(h: &mut tar::Header, campo: fn(&mut tar::GnuHeader) -> &mut [u8], valor: &str) {
+            let dst = campo(h.as_gnu_mut().unwrap());
+            dst.fill(0);
+            dst[..valor.len()].copy_from_slice(valor.as_bytes());
+        }
+        let gz = flate2::write::GzEncoder::new(fs::File::create(path).unwrap(), flate2::Compression::fast());
+        let mut b = tar::Builder::new(gz);
+        for it in items {
+            let mut h = tar::Header::new_gnu();
+            let (name, data): (&str, &[u8]) = match it {
+                TarItem::File(n, c, mode) => {
+                    h.set_entry_type(tar::EntryType::Regular);
+                    h.set_mode(*mode);
+                    (n, c)
+                }
+                TarItem::Dir(n) => {
+                    h.set_entry_type(tar::EntryType::Directory);
+                    h.set_mode(0o755);
+                    (n, b"")
+                }
+                TarItem::Symlink(n, to) | TarItem::HardLink(n, to) => {
+                    let kind = if matches!(it, TarItem::Symlink(..)) { tar::EntryType::Symlink } else { tar::EntryType::Link };
+                    h.set_entry_type(kind);
+                    h.set_mode(0o777);
+                    crudo(&mut h, |g| &mut g.linkname, to);
+                    (n, b"")
+                }
+            };
+            crudo(&mut h, |g| &mut g.name, name);
+            h.set_size(data.len() as u64);
+            h.set_cksum();
+            b.append(&h, data).unwrap();
+        }
+        b.into_inner().unwrap().finish().unwrap();
     }
 
     /// Servidor HTTP mínimo en 127.0.0.1 que responde `cuerpo` a cada
@@ -488,6 +696,107 @@ pub(crate) mod tests {
         install_dir_atomically(&z, &work, &final_dir, LIM, tiene_java).unwrap();
         assert_eq!(fs::read(final_dir.join("jdk/bin/java.exe")).unwrap(), b"nuevo");
         assert!(!final_dir.join("sobra.txt").exists());
+        assert!(sin_restos(&work));
+        let _ = fs::remove_dir_all(d);
+    }
+
+    // ── .tar.gz (Java de Linux y macOS) ─────────────────────────────
+
+    const TLIM: Limits = Limits { max_entries: 100, max_unpacked: 1024 * 1024 };
+
+    #[test]
+    fn targz_extrae_archivos_carpetas_y_enlaces_internos() {
+        use TarItem::*;
+        let d = tmp("targz-ok");
+        let a = d.join("jre.tar.gz");
+        targz_con(&a, &[
+            Dir("./"),
+            Dir("./jdk-21-jre/"),
+            File("./jdk-21-jre/bin/java", b"ELF", 0o4755), // setuid: se debe quitar
+            File("jdk-21-jre/legal/java.base/LICENSE", b"GPL", 0o644),
+            Symlink("jdk-21-jre/legal/java.xml/LICENSE", "../java.base/LICENSE"),
+        ]);
+        let out = d.join("out");
+        extract_archive(&a, &out, TLIM).unwrap();
+        assert_eq!(fs::read(out.join("jdk-21-jre/bin/java")).unwrap(), b"ELF");
+        assert_eq!(fs::read(out.join("jdk-21-jre/legal/java.base/LICENSE")).unwrap(), b"GPL");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(out.join("jdk-21-jre/bin/java")).unwrap().permissions().mode() & 0o7777;
+            assert_eq!(mode, 0o755, "bit de ejecución sí, setuid no");
+            assert_eq!(fs::read(out.join("jdk-21-jre/legal/java.xml/LICENSE")).unwrap(), b"GPL");
+        }
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn targz_rechaza_rutas_enlaces_y_tipos_peligrosos_sin_escribir_nada() {
+        use TarItem::*;
+        let d = tmp("targz-malo");
+        let casos: Vec<(&str, Vec<TarItem>)> = vec![
+            ("Unsafe path", vec![File("jdk/ok", b"x", 0o644), File("../fuera.txt", b"x", 0o644)]),
+            ("Unsafe path", vec![File("/etc/passwd", b"x", 0o644)]),
+            ("Unsafe path", vec![File("jdk/../../fuera", b"x", 0o644)]),
+            ("Unsafe path", vec![File("C:/Windows/x", b"x", 0o644)]),
+            ("points outside", vec![Symlink("jdk/l", "../../fuera")]),
+            ("points outside", vec![Symlink("jdk/l", "/etc/passwd")]),
+            ("points outside", vec![Symlink("l", "..")]),
+            ("not allowed", vec![HardLink("jdk/h", "jdk/ok")]),
+        ];
+        for (i, (esperado, items)) in casos.into_iter().enumerate() {
+            let a = d.join(format!("m{i}.tar.gz"));
+            targz_con(&a, &items);
+            let out = d.join(format!("out{i}"));
+            let e = extract_safe_targz(&a, &out, TLIM).unwrap_err();
+            assert!(e.contains(esperado), "caso {i}: {e}");
+            assert!(!out.exists(), "caso {i}: no debe escribir nada");
+        }
+        assert!(!d.join("fuera.txt").exists());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn targz_respeta_los_limites() {
+        use TarItem::*;
+        let d = tmp("targz-limites");
+        let a = d.join("muchos.tar.gz");
+        let nombres: Vec<String> = (0..5).map(|i| format!("jdk/f{i}")).collect();
+        let items: Vec<TarItem> = nombres.iter().map(|n| File(n, b"x", 0o644)).collect();
+        targz_con(&a, &items);
+        let pocas = Limits { max_entries: 3, max_unpacked: 1024 };
+        assert!(extract_safe_targz(&a, &d.join("o1"), pocas).unwrap_err().contains("too many"));
+
+        let grande = vec![0u8; 2048];
+        let b = d.join("grande.tar.gz");
+        targz_con(&b, &[File("jdk/big", &grande, 0o644)]);
+        let chico = Limits { max_entries: 10, max_unpacked: 1024 };
+        assert!(extract_safe_targz(&b, &d.join("o2"), chico).unwrap_err().contains("too large"));
+        assert!(!d.join("o2").exists());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn link_stays_inside_casos() {
+        assert!(link_stays_inside("a/b/l", "../c"));
+        assert!(link_stays_inside("a/l", "./x/y"));
+        assert!(!link_stays_inside("a/l", "../../x"));
+        assert!(!link_stays_inside("l", "../x"));
+        assert!(!link_stays_inside("a/l", "/abs"));
+        assert!(!link_stays_inside("a/l", "C:x"));
+        assert!(!link_stays_inside("a/l", "..\\x"));
+        assert!(!link_stays_inside("a/l", ""));
+    }
+
+    #[test]
+    fn install_dir_atomically_acepta_targz() {
+        use TarItem::*;
+        let d = tmp("targz-install");
+        let a = d.join("jre.tar.gz");
+        targz_con(&a, &[File("jdk-21-jre/bin/java", b"nuevo", 0o755)]);
+        let (work, final_dir) = (d.join("work"), d.join("java").join("21"));
+        install_dir_atomically(&a, &work, &final_dir, TLIM, |p| p.join("jdk-21-jre/bin/java").is_file()).unwrap();
+        assert_eq!(fs::read(final_dir.join("jdk-21-jre/bin/java")).unwrap(), b"nuevo");
         assert!(sin_restos(&work));
         let _ = fs::remove_dir_all(d);
     }

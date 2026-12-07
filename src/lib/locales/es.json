@@ -103,6 +103,8 @@
     "modal_kill_desc4": "¿Deseas continuar?",
     "btn_kill_confirm": "¡Matar proceso!",
     "toast_start_error": "Error al iniciar el servidor: ",
+    "toast_java_missing": "No se encontró Java ({program}). Instálalo en el sistema o descarga un Java portátil en Ajustes de la instancia → Java.",
+    "toast_program_missing": "No se encontró el programa del servidor: {program}",
     "toast_kill_error": "Error al forzar la detención: ",
     "toast_delete_error": "Error al eliminar la instancia: ",
     "btn_add_mod": "Añadir Mod",

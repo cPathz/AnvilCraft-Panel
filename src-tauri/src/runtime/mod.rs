@@ -100,6 +100,8 @@ pub enum RuntimeError {
     NotRunning,
     Installing,
     Timeout(Duration),
+    /// El programa del server (por ejemplo `java`) no existe o no está en el PATH.
+    ProgramNotFound(String),
     Other(String),
 }
 
@@ -114,6 +116,8 @@ impl fmt::Display for RuntimeError {
                 "Instance is still installing. Please wait until it finishes before starting the server."
             ),
             Self::Timeout(d) => write!(f, "Server did not stop within {}s", d.as_secs()),
+            // La UI reconoce este prefijo para mostrar un aviso traducido.
+            Self::ProgramNotFound(p) => write!(f, "Program not found: {p}"),
             Self::Other(msg) => write!(f, "{msg}"),
         }
     }
@@ -248,11 +252,15 @@ impl InstanceRuntime {
 
         let game = games::for_engine(&instance.loader);
         let console = game.console(&instance);
-        let mut child = game
-            .build_command(&instance, &path)
-            .map_err(RuntimeError::Other)?
-            .spawn()
-            .map_err(|e| RuntimeError::Other(e.to_string()))?;
+        let mut cmd = game.build_command(&instance, &path).map_err(RuntimeError::Other)?;
+        let program = cmd.get_program().to_string_lossy().into_owned();
+        let mut child = cmd.spawn().map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                RuntimeError::ProgramNotFound(program.clone())
+            } else {
+                RuntimeError::Other(e.to_string())
+            }
+        })?;
         let pid = child.id();
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();

@@ -89,6 +89,7 @@ fn runtime_error(e: RuntimeError) -> Rejection {
             StatusCode::CONFLICT
         }
         RuntimeError::Timeout(_) => StatusCode::GATEWAY_TIMEOUT,
+        RuntimeError::ProgramNotFound(_) => StatusCode::INTERNAL_SERVER_ERROR,
         RuntimeError::Other(_) => StatusCode::INTERNAL_SERVER_ERROR,
     };
     reject(status, e.to_string())

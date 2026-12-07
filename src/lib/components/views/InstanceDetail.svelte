@@ -112,7 +112,16 @@
                 await invoke("start_instance", { id: instance.id });
             } catch (e) {
                 console.error(e);
-                toast.error(get(_)("instance_detail.toast_start_error") + e);
+                const msg = String(e);
+                const missing = msg.match(/^Program not found: (.+)$/);
+                if (missing) {
+                    // Falta el programa del server: casi siempre Java.
+                    const program = missing[1];
+                    const key = /java/i.test(program) ? "instance_detail.toast_java_missing" : "instance_detail.toast_program_missing";
+                    toast.error(get(_)(key, { values: { program } }));
+                } else {
+                    toast.error(get(_)("instance_detail.toast_start_error") + e);
+                }
             }
         } else {
             try {

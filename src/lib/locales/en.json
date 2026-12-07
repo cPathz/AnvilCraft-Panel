@@ -103,6 +103,8 @@
     "modal_kill_desc4": "Do you want to continue?",
     "btn_kill_confirm": "Kill Process!",
     "toast_start_error": "Error starting server: ",
+    "toast_java_missing": "Java was not found ({program}). Install it on your system or download a portable Java in the instance settings → Java.",
+    "toast_program_missing": "The server program was not found: {program}",
     "toast_kill_error": "Error killing server: ",
     "toast_delete_error": "Error deleting instance: ",
     "btn_add_mod": "Add Mod",

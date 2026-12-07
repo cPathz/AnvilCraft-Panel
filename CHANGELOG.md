@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed (Linux, probado en uso real el 2026-12-07)
+- **Java portátil no se descargaba en Linux** ("Adoptium has no matching
+  Java package"): solo se aceptaba `.zip`, y Adoptium/Azul publican Java para
+  Linux y macOS como `.tar.gz`. Ahora se acepta `.tar.gz` y se extrae con las
+  mismas defensas que el zip (`download::extract_safe_targz`): nada fuera de
+  la carpeta, límites de entradas y tamaño, se conserva el bit de ejecución
+  (sin setuid/setgid), enlaces simbólicos solo si apuntan dentro (los JRE los
+  traen en `legal/`), enlaces duros y tipos especiales rechazados.
+- **Sin Java, el error no lo decía**: "No such file or directory". Ahora el
+  runtime devuelve `ProgramNotFound` y la UI muestra "No se encontró Java…
+  instálalo o descarga un Java portátil".
+
 ## 0.2.0 — 2026-12-07
 
 Nueva etapa de AnvilCraft Panel: multi-juego (Minecraft + Terraria), túneles,

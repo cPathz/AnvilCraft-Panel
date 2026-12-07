@@ -304,6 +304,45 @@ varios juegos de Steam (observado en uso real el 2026-12-07):
 | Costo de infraestructura | alto (por eso cobran) | ninguno |
 | Si algún día hay plan de pago | — | sería este mismo modelo (nube + relay propios), como opción, nunca bloqueando lo local |
 
+### 9.5 Inicio de sesión: ¿Discord, Google, Microsoft, GitHub o Steam?
+
+Hay dos casos distintos:
+
+1. **Para la nube** (copias o mundo del grupo): la cuenta **es** la nube.
+   Guardar en Drive = iniciar sesión con Google; en OneDrive = con
+   Microsoft. No hay elección.
+2. **Una "cuenta de AnvilCraft"** para servicios de un server propio (el
+   intermediario de playit, `TUNELES.md` §10, u otros): aquí sí se elige.
+
+| | Discord | Google | Microsoft | GitHub | Steam |
+|---|---|---|---|---|---|
+| ¿La tienen los usuarios? | casi todos los jugadores | casi todos | **todo jugador de Minecraft Java** (cuenta obligatoria) [conocido] | solo programadores | jugadores de Terraria |
+| Sirve también como nube | no | sí (Drive) | sí (OneDrive) | no | no |
+| Trámite | registrar la app; datos básicos sin revisión [NV] | datos básicos (nombre, correo) sin auditoría; el logo pide verificar la marca [NV] | registro gratis; "editor no verificado" hasta verificar [NV] | muy simple | login antiguo (OpenID 2.0); la lista de amigos pide una key secreta → server [conocido] |
+| Plus | saber si el usuario está en el Discord del proyecto y **qué rol** tiene (permite funciones para miembros o "apoyadores") | una sesión = identidad + nube | igual que Google y encaja con Minecraft | cómodo en escritorio (flujo de dispositivo) | amigos de Steam |
+| En contra | no da almacenamiento | cuentas de menores (Family Link) pueden bloquear apps de terceros [NV] | panel de registro más complicado | el público casi no lo tiene | tecnología vieja, depende de server |
+
+**Cómo se hace en una app de escritorio (cualquiera de ellos):**
+
+- Abrir el **navegador del sistema** para iniciar sesión; **nunca** pedir la
+  contraseña dentro de la app ni usar un navegador incrustado (Google los
+  bloquea) [conocido].
+- **PKCE** con redirección a `127.0.0.1` (loopback): el método estándar para
+  apps de escritorio, sin secreto escondido en el `.exe`. En Discord, la app
+  se marca como "Public Client" [NV].
+- La sesión (refresh token) se guarda en el **Administrador de credenciales
+  de Windows** / llavero de Linux, nunca en `settings.json` ni en logs.
+- El proyecto **no guarda contraseñas** de nadie.
+
+**Recomendación:**
+
+| Para qué | Con qué |
+|---|---|
+| Nube (lo primero) | **Google** (Drive) y **Microsoft** (OneDrive); el usuario elige |
+| Cuenta de AnvilCraft (si hay servicios en un server propio) | **Discord** como principal (la comunidad ya está ahí; roles para "apoyadores"), Google o Microsoft como alternativa |
+| GitHub | solo para contribuidores, no para jugadores |
+| Steam | solo si hay funciones con amigos de Steam (Terraria) |
+
 ## Fuentes (leídas el 2026-11-24)
 
 - Yandex Disk API, acceso y permisos: https://yandex.com/dev/disk-api/doc/en/concepts/quickstart

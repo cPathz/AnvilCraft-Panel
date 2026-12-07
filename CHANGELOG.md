@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 
 Primera versión que se instala sola desde la app (actualizador de la 0.2.0).
 
+**Probado en uso real el 2026-12-07** (laptop con CachyOS/Arch, Wayland):
+- Actualizador: la 0.2.0 en **AppImage** encontró la 0.2.1, la bajó, validó
+  la firma y se reemplazó sola. Con el **.deb** falla con "Permiso denegado
+  (os error 13)" en `/usr/bin`: la app no puede reemplazar un programa
+  instalado en el sistema (pendiente: avisar en vez de intentar).
+- Java portátil: "Descargar Java" (Adoptium, `.tar.gz`) funcionó y el server
+  de Minecraft arrancó con ese Java.
+- Pendiente: el AppImage abre en blanco (`EGL_BAD_PARAMETER`) en Wayland con
+  Mesa nuevo, porque trae su propia `libwayland-client` (de Ubuntu 22.04). En
+  esa laptop se resolvió con `LD_PRELOAD` de las librerías del sistema; hay
+  que arreglarlo en el build.
+
 ### Fixed (Linux, probado en uso real el 2026-12-07)
 - **Java portátil no se descargaba en Linux** ("Adoptium has no matching
   Java package"): solo se aceptaba `.zip`, y Adoptium/Azul publican Java para

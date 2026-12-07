@@ -14,6 +14,11 @@ entradas de abajo son el registro de ese desarrollo.
   `%APPDATA%/AnvilCraftPanel` (lee y guarda las instancias de la 0.1.x sin
   cambiar su formato), el bridge en 8765 y el dev server en 1420.
 - El actualizador sigue apagado hasta configurar las firmas en este repo.
+- **Compilación automática** (`.github/workflows/release.yml`): Windows
+  (instalador NSIS) y Linux (AppImage + .deb, en Ubuntu 22.04 para que corra
+  también en distros más viejas). Manual o con tag `v*` (Release en borrador).
+  Primera corrida OK el 2026-12-07 (16 min, sin caché). Es la primera vez que
+  la app compila en Linux: el AppImage todavía no se probó en uso real.
 
 ### Security (descargas de Java verificadas, 2026-11-22)
 - Las descargas de Java (Ajustes de la instancia → Java Portátil) ahora se

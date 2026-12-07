@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **Licencia: de MIT a GPL-3.0-only** (2026-12-07). Las versiones publicadas
+  antes de esa fecha siguen bajo MIT. El nombre y el logo no los cubre la licencia.
+
 ## 0.2.0 — 2026-12-06
 
 Nueva etapa de AnvilCraft Panel: multi-juego (Minecraft + Terraria), túneles,

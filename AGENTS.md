@@ -11,7 +11,7 @@ monitorear servidores de juegos en la PC: **Minecraft** (Vanilla, Paper,
 Purpur, Fabric, Forge, NeoForge, …) y **Terraria** (TShock, server oficial y
 tModLoader). Reemplaza los `.bat` sueltos.
 
-- Licencia MIT. Idiomas de la interfaz: español e inglés (`src/lib/locales/`).
+- Licencia GPL-3.0-only (antes MIT, hasta 2026-12-07). Idiomas de la interfaz: español e inglés (`src/lib/locales/`).
 - Versión actual: ver `package.json` (se sube con `npm run version`, ver
   `docs/VERSIONING.md`).
 - Historia: la 0.2.0 se desarrolló como un fork experimental (nombre en clave

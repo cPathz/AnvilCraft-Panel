@@ -2,7 +2,8 @@
 name = "anvil-craft"
 version = "0.2.0"
 description = "AnvilCraft Panel - game server manager"
-authors = ["you"]
+authors = ["Luis Macias (cPathz)"]
+license = "GPL-3.0-only"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

@@ -13,7 +13,7 @@ Special thanks to Bertware for the inspiration with their program called **Bukki
 
 ![Status](https://img.shields.io/badge/Status-Beta-purple?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-v0.2.0-blue?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)
 
 **Come join our Discord community:** https://discord.gg/4BcbbgBQRP
 
@@ -103,7 +103,13 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## 📝 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Copyright © 2025-2026 Luis Macias (cPathz).
+
+This project is licensed under the **GNU General Public License v3.0** (GPL-3.0-only) - see the [LICENSE](LICENSE) file. You can use, study, modify and share it, but any distributed version (modified or not) must also be released under the GPL-3.0 with its source code.
+
+The "AnvilCraft Panel" name and logo are not covered by the license.
+
+Versions published before 2026-12-07 were released under the MIT License.
 
 ## ⚠️ Third-party services
 

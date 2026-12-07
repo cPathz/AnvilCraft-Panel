@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## 0.2.1 — 2026-12-07
+
+Primera versión que se instala sola desde la app (actualizador de la 0.2.0).
 
 ### Fixed (Linux, probado en uso real el 2026-12-07)
 - **Java portátil no se descargaba en Linux** ("Adoptium has no matching

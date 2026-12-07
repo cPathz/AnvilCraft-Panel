@@ -1,6 +1,6 @@
 [package]
 name = "anvil-craft"
-version = "0.2.0"
+version = "0.2.1"
 description = "AnvilCraft Panel - game server manager"
 authors = ["Luis Macias (cPathz)"]
 license = "GPL-3.0-only"

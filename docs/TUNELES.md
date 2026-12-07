@@ -1217,6 +1217,52 @@ nada a la PC, porque el código ya demuestra que la cuenta es del usuario.
 4. En el panel: pantalla "Pegar código", con el flujo "claim" actual como
    alternativa si el intermediario no responde.
 
+## 11. playit en Linux (investigado el 2026-12-07)
+
+**Conclusión: se puede, y es un cambio chico.** Hoy el panel solo baja
+`playitd-windows-x86_64-signed.exe`, así que en Linux el túnel no arranca
+("Exec format error"). Pero playit sí publica `playitd` para Linux, con los
+mismos argumentos que ya usa el panel.
+
+### 11.1 Qué se comprobó (código de `playit-agent` v2.0.2, solo lectura)
+
+| Pregunta | Respuesta | Dónde |
+|---|---|---|
+| ¿Hay `playitd` para Linux? | Sí: el archivo del Release `playit-linux-amd64` **es** `playitd` (el workflow copia `release/playitd` con ese nombre). `playit-cli-linux-amd64` es otra cosa (la consola). | `.github/workflows/build-release.yml` (líneas 72 y 143) |
+| ¿Mismos argumentos? | Sí: `--secret-path`, `--socket-path`, `-l/--log-path` son comunes a todos los sistemas. El servicio oficial de Linux lo arranca así. | `packages/playitd/src/bin/playitd.rs`, `linux/playit.service` |
+| ¿Necesita root? | No. Sin root solo hace `chmod` del socket (sin `chown` al grupo `playit`). | `packages/playitd/src/linux.rs` (`socket_permission_target`) |
+| ¿Quién puede hablarle al socket? | Root, el mismo usuario que lo arrancó y el grupo `playit`. | `linux.rs` (`peer_may_connect`) |
+| ¿Dependencias? | Ninguna: se compila con musl (estático). No le afectan las bibliotecas del AppImage. | workflow: `x86_64-unknown-linux-musl` |
+| ¿Formato del archivo de la clave? | El mismo (`secret_key = "..."`): es el mismo código. | `playitd` |
+
+Datos del archivo (API de GitHub, `digest` calculado por GitHub al subirlo):
+`playit-linux-amd64`, 8 927 824 bytes, SHA-256
+`9d27a8dbb4d2d8a7107fcabfa33028c789a30a64c97a36447fe4afb94e08dde9`.
+Falta medirlo en una copia bajada (como se hizo con el de Windows, §7.4b).
+
+### 11.2 Lo que cambia en el panel
+
+1. **Archivo por sistema**: URL, tamaño y SHA-256 del agente según el
+   sistema (Windows: el actual; Linux x86_64: el de arriba). En otros
+   sistemas (macOS, ARM) el túnel se oculta con un aviso.
+2. **Permiso de ejecución**: después de bajarlo y verificarlo, `chmod 755`.
+3. **Nombre**: `playitd-2.0.2` sin `.exe` en Linux.
+4. **Canal local**: en Windows es un *named pipe*; en Linux, un socket en un
+   archivo. **No usar un socket "abstracto" (`@nombre`)**: playitd no le
+   pone control de acceso y cualquier usuario de la PC podría hablarle al
+   agente (incluido cambiar la clave). Usar
+   `$XDG_RUNTIME_DIR/anvilcraft-playit-<pid>.sock` (`/run/user/<uid>`, carpeta
+   privada del usuario) y, si no existe, la carpeta del módulo. Ojo: la ruta
+   de un socket admite como mucho 108 bytes; si se pasa, usar la otra.
+5. Lo demás (vincular cuenta, API de túneles, reglas) ya es igual en los dos
+   sistemas: va por la API web de playit, no por el agente.
+
+### 11.3 Cómo se prueba
+
+En la laptop con Linux: vincular la cuenta, crear el túnel, comprobar que el
+agente corre como el usuario (no root), que el socket queda en
+`/run/user/<uid>/` y que un amigo entra al server por la dirección de playit.
+
 ## Fuentes (leídas el 2026-11-22)
 
 Oficiales:
@@ -1276,6 +1322,11 @@ De terceros:
   https://support.squidservers.com/getting-started/what-is-squidservers/
 - https://dev.to/instatunnel/ngrok-vs-playitgg-bypassing-cgnat-for-gaming-and-real-time-udp-traffic-in-2026-60b
   (comparativa, solo contexto)
+
+Linux (§11, leídas el 2026-12-07):
+- https://github.com/playit-cloud/playit-agent/tree/v2.0.2 (`packages/playitd`,
+  `linux/playit.service`, `.github/workflows/build-release.yml`)
+- https://github.com/playit-cloud/playit-agent/releases/tag/v2.0.2
 
 Del repo:
 - `docs/TERRARIA_SERVIDOR.md` §5 y `docs/STEAM_AMIGOS.md`

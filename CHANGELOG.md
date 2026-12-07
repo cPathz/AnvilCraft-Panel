@@ -13,9 +13,16 @@ entradas de abajo son el registro de ese desarrollo.
 - La app vuelve a llamarse **AnvilCraft Panel** y a usar
   `%APPDATA%/AnvilCraftPanel` (lee y guarda las instancias de la 0.1.x sin
   cambiar su formato), el bridge en 8765 y el dev server en 1420.
-- El actualizador sigue apagado hasta configurar las firmas en este repo.
-  Mientras tanto, el botón de Ajustes dice "Ver versiones en GitHub" y abre
-  la página de Releases (`UPDATER_ENABLED` en `SettingsView.svelte`).
+- **Actualizador activo** con una **clave de firma nueva** (la de la 0.1.x
+  no tiene contraseña conocida). El build firma los instaladores con los
+  secretos `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)` y sube `latest.json` al
+  Release; la app lo busca en `releases/latest/download/latest.json` (solo
+  cuenta el Release publicado más nuevo, no borradores ni pre-releases).
+  Quien tenga la 0.1.x ve el aviso pero no puede instalarla desde la app
+  (firma distinta): tiene que bajar la 0.2.0 a mano una vez. Comprobado el
+  2026-12-07: la 0.2.0 instalada consulta `latest.json` y dice "ya tienes la
+  última versión". Falta probar una actualización real (con la 0.2.1).
+  `UPDATER_ENABLED` en `SettingsView.svelte` apaga el botón si hiciera falta.
 - **Licencia: de MIT a GPL-3.0-only** (2026-12-07). Las versiones publicadas
   antes de esa fecha siguen bajo MIT. El nombre y el logo no los cubre la licencia.
 - README reescrito (funciones reales, instalación Windows/Linux, capturas en

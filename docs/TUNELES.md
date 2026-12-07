@@ -1120,6 +1120,103 @@ Cadencia sugerida: `subscribe` una sola vez y mostrar a 1 vez/s (no 13);
 `/tunnels/list` al abrir la pestaña, al crear o cambiar un túnel y cada
 pocos minutos, no en bucle.
 
+## 10. Vínculo oficial con API key de socio: el intermediario (2026-12-07)
+
+> **Estado:** diseño, **nada programado**. La solicitud de socio a playit se
+> envió el 2026-12-06 (`playit.gg/account/partner-application`) y está en
+> revisión. Esto se construye **solo si** la aprueban y después de confirmar
+> con playit que el esquema les parece bien.
+
+### 10.1 Qué cambia con la aprobación
+
+| | Hoy ("claim") | Con API key de socio |
+|---|---|---|
+| Cómo vincula el usuario | aprueba el agente en `playit.gg/claim/<código>` | saca un **código de configuración** en playit.gg (asistente → "Third Party App") y lo pega en el panel |
+| Quién crea el agente | el agente oficial, al ser aprobado | `POST /v1/partner/create_agent` con `Api-Key`, `variant_id` y `account_setup_code`; devuelve `agent_secret_key` |
+| Cómo aparece en su cuenta | agente genérico | agente con nombre propio (`variant_id` de AnvilCraft) |
+| Límites del plan | 4 puertos gratis, 16 con Premium | **los mismos**: la aprobación no da más túneles |
+
+Siguen valiendo todas las reglas de playit: una cuenta por usuario (la crea
+el usuario), nada de abrir el navegador sin un botón, aviso de no afiliación,
+acceso a su cuenta de playit, nada de reventa sin acuerdo escrito, nada de
+saltarse límites o bans.
+
+### 10.2 El problema: la API key no puede ir en la app
+
+La `Api-Key` de socio es un **secreto de AnvilCraft**, no del usuario. No
+hay forma segura de esconderla en el `.exe`, y el código es público:
+
+- **Cifrada:** la clave para descifrarla tiene que ir en el mismo `.exe`.
+- **Ofuscada o partida en trozos:** la app la arma completa para usarla; se
+  saca con un depurador o leyendo la memoria.
+- **En tránsito:** la app la manda por internet; se intercepta con un proxy
+  en la propia PC del usuario.
+
+Ofuscar solo retrasa. Regla: **un secreto que el cliente puede usar, el
+cliente lo puede revelar.** La key tiene que quedarse en un server.
+
+### 10.3 El diseño: un intermediario mínimo
+
+Es el mismo patrón que la **activación en línea de programas de pago**: la
+app nunca tiene el secreto; manda al server algo que prueba quién es el
+usuario, y el server, que sí tiene el secreto, hace la operación.
+
+```
+App AnvilCraft ──(código de configuración)──► Intermediario ──(código + Api-Key + variant_id)──► api.playit.gg
+               ◄────(agent_secret_key)──────               ◄────────(agent_secret_key)────────────
+```
+
+| Pieza | Qué hace | Por qué es seguro |
+|---|---|---|
+| `Api-Key` de socio | vive **solo** en el server (archivo `600` o variable de entorno del servicio) | nunca viaja a la app, ni al repo, ni a los logs |
+| Un solo endpoint, `POST /playit/link` | recibe `{ "setup_code": "..." }`, llama a `create_agent`, devuelve la clave del agente | no lista, no borra, no tiene panel ni otras rutas |
+| Código de configuración | lo genera el usuario **con su sesión** de playit; de un solo uso y probablemente con caducidad [NV] | aunque un extraño use el intermediario, solo puede crear agentes en **una cuenta suya**: no toca cuentas ajenas |
+| `agent_secret_key` | vuelve a la app por HTTPS y se guarda como hoy (§6.3) | es la clave del agente **del usuario**, no la de AnvilCraft |
+
+**Protecciones del endpoint:**
+
+- Solo HTTPS (detrás del proxy inverso del server).
+- Validar el formato del código antes de llamar a playit; cuerpo máximo de
+  unos cientos de bytes.
+- Límite de pedidos por IP (por ejemplo, 5 por minuto y 30 por día).
+- **No registrar** códigos, claves ni respuestas de playit; en el log, solo
+  fecha, resultado (ok/error) y código de error.
+- Respuestas de error genéricas hacia la app; el detalle queda en el server.
+- Tiempo máximo corto para la llamada a playit (10 s).
+
+### 10.4 En qué se parece y en qué no a una activación de licencias
+
+| | Activación de software de pago | Intermediario de playit |
+|---|---|---|
+| Secreto en el server | clave para firmar licencias | `Api-Key` de socio |
+| Lo que manda la app | número de serie + datos de la PC | código de configuración de playit |
+| Quién prueba la identidad | el número de serie comprado | la **sesión de playit** del usuario, que generó el código |
+| Lo que devuelve | licencia firmada | `agent_secret_key` de su agente |
+| Si alguien copia la respuesta | podría usar la licencia en otra PC | solo obtiene acceso a **su propio** agente |
+
+Aquí es más simple que una activación: no hace falta firmar nada ni atar
+nada a la PC, porque el código ya demuestra que la cuenta es del usuario.
+
+### 10.5 Riesgos que quedan
+
+| Riesgo | Efecto | Mitigación |
+|---|---|---|
+| Otra app usa el endpoint y crea agentes con el nombre de AnvilCraft | no obtiene la key ni acceso a cuentas ajenas; ensucia las estadísticas | límite por IP; si se abusa, rotar la key con playit y cambiar la ruta |
+| El server se cae | **solo** falla vincular cuentas nuevas; los túneles que ya funcionan siguen, porque la clave del agente vive en la PC del usuario | mensaje claro en el panel; el flujo "claim" de hoy como respaldo |
+| Se filtra la `Api-Key` del server | alguien podría crear agentes con el nombre de AnvilCraft | rotarla con playit; el archivo con permisos `600` y fuera de cualquier repo |
+| Los códigos de los usuarios pasan por un server de terceros (el nuestro) | privacidad | no se guardan; decirlo en el aviso del panel y en la política del proyecto |
+
+### 10.6 Antes de construirlo
+
+1. Aprobación de playit y su `Api-Key` / `variant_id`.
+2. Preguntar a playit: si la key se puede usar desde un intermediario así,
+   si tiene permisos limitados ("Create Agents" solamente) y si el código de
+   configuración caduca.
+3. El server donde vaya es **producción**: análisis de instalación, reversión
+   y verificación, y permiso del dueño antes de instalar nada.
+4. En el panel: pantalla "Pegar código", con el flujo "claim" actual como
+   alternativa si el intermediario no responde.
+
 ## Fuentes (leídas el 2026-11-22)
 
 Oficiales:

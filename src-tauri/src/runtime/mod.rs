@@ -253,6 +253,7 @@ impl InstanceRuntime {
         let game = games::for_engine(&instance.loader);
         let console = game.console(&instance);
         let mut cmd = game.build_command(&instance, &path).map_err(RuntimeError::Other)?;
+        crate::host_env::clean(&mut cmd);
         let program = cmd.get_program().to_string_lossy().into_owned();
         let mut child = cmd.spawn().map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {

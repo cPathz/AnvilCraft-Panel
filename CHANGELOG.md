@@ -16,6 +16,23 @@ All notable changes to this project will be documented in this file.
   detecta que está instalada como paquete del sistema (canal `linux-system`)
   y, cuando hay versión nueva, lo explica y ofrece "Abrir descargas" en vez
   de intentar reemplazarse.
+- **El arreglo de Wayland no se habría activado nunca**: el AppRun del
+  AppImage pone siempre `GDK_BACKEND=x11`, y la primera versión del arreglo
+  se saltaba en ese caso. Ahora solo mira si la sesión es Wayland.
+- **Los programas que abre el AppImage heredaban sus bibliotecas**: Java,
+  playit y el explorador de archivos (`xdg-open`, botón "Carpeta") recibían
+  `LD_LIBRARY_PATH`, `PATH`, `GTK_PATH`… apuntando dentro del AppImage
+  (Ubuntu 22.04). Ahora se les quitan esas rutas (`host_env.rs`).
+- **Importar un instalador de Forge usaba `java` del sistema**: en Linux sin
+  Java instalado fallaba aunque hubiera Java portátil. Ahora usa el Java de
+  la app primero, como el resto de instaladores.
+
+### Pendiente en Linux (sin arreglar)
+- **Túnel playit**: solo descarga el agente de Windows (`.exe`); en Linux no
+  puede arrancar. Hay que ocultarlo o bajar `playit-linux-amd64`.
+- **Terraria** (oficial, TShock, tModLoader): solo se instala la versión de
+  Windows. Hay que ocultarlo en Linux o soportar los paquetes de Linux.
+- **Borrar instancia** en Linux es definitivo (no va a la papelera).
 
 ## 0.2.1 — 2026-12-07
 

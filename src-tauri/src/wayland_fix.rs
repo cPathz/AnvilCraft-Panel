@@ -5,6 +5,9 @@
 //! Fedora reciente) esa copia vieja no se entiende con el Mesa del sistema:
 //! WebKitGTK falla con `EGL_BAD_PARAMETER` y la ventana sale en blanco.
 //!
+//! Nota: el AppRun del AppImage pone `GDK_BACKEND=x11`, así que la ventana va
+//! por XWayland, pero WebKit igual carga libwayland y falla.
+//!
 //! El arreglo (probado a mano en CachyOS) es cargar primero la
 //! `libwayland-client` del sistema con `LD_PRELOAD`. Como `LD_PRELOAD` solo
 //! se lee al arrancar un proceso, la app se vuelve a ejecutar a sí misma una
@@ -43,14 +46,13 @@ pub fn plan(env: impl Fn(&str) -> Option<String>, exists: impl Fn(&str) -> bool)
     if env(GUARD).is_some() {
         return None;
     }
-    // Solo en Wayland, y si nadie forzó X11.
-    if env("WAYLAND_DISPLAY").map_or(true, |v| v.is_empty()) {
+    // Solo en una sesión Wayland. OJO: no mirar GDK_BACKEND, porque el AppRun
+    // del AppImage (plugin GTK de linuxdeploy) pone siempre GDK_BACKEND=x11 y
+    // el fallo de EGL ocurre igual (WebKit usa Wayland/EGL por su cuenta).
+    let wayland = env("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+        || env("XDG_SESSION_TYPE").is_some_and(|v| v.eq_ignore_ascii_case("wayland"));
+    if !wayland {
         return None;
-    }
-    if let Some(backend) = env("GDK_BACKEND") {
-        if backend.split(',').next().map(str::trim) == Some("x11") {
-            return None;
-        }
     }
     let lib = SYSTEM_LIBWAYLAND.iter().copied().find(|p| exists(p))?;
     match env("LD_PRELOAD") {
@@ -150,13 +152,18 @@ mod tests {
     }
 
     #[test]
-    fn no_relanza_en_x11_ni_con_gdk_backend_x11() {
+    fn no_relanza_en_una_sesion_x11() {
         assert_eq!(run(&[("APPIMAGE", "/a.AppImage")], &[ARCH]), None);
+        assert_eq!(run(&[("APPIMAGE", "/a.AppImage"), ("XDG_SESSION_TYPE", "x11")], &[ARCH]), None);
+    }
+
+    #[test]
+    fn relanza_aunque_el_apprun_ponga_gdk_backend_x11() {
+        // El AppRun del AppImage exporta GDK_BACKEND=x11 siempre.
         let mut v = BASE.to_vec();
         v.push(("GDK_BACKEND", "x11"));
-        assert_eq!(run(&v, &[ARCH]), None);
-        let mut v = BASE.to_vec();
-        v.push(("GDK_BACKEND", "wayland,x11"));
+        assert_eq!(run(&v, &[ARCH]), Some(ARCH.to_string()));
+        let v = [("APPIMAGE", "/a.AppImage"), ("XDG_SESSION_TYPE", "wayland"), ("GDK_BACKEND", "x11")];
         assert_eq!(run(&v, &[ARCH]), Some(ARCH.to_string()));
     }
 

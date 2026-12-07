@@ -12,6 +12,7 @@ pub mod runtime;
 pub mod security;
 pub mod settings;
 pub mod modules;
+pub mod host_env;
 pub mod wayland_fix;
 
 

@@ -555,7 +555,7 @@ pub async fn open_instances_folder(app: tauri::AppHandle, slug: Option<String>) 
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open")
+        crate::host_env::clean(&mut std::process::Command::new("xdg-open"))
             .arg(path)
             .spawn()
             .map_err(|e| e.to_string())?;
@@ -637,7 +637,12 @@ pub async fn create_instance_from_path(
                     },
                 );
 
-                let mut cmd = std::process::Command::new("java");
+                // El Java portátil de la app primero (antes era `java` del PATH,
+                // que en Linux sin Java del sistema no existe).
+                let java = crate::commands::java::find_any_java_executable(&app_handle)
+                    .unwrap_or_else(|| std::path::PathBuf::from("java"));
+                let mut cmd = std::process::Command::new(&java);
+                crate::host_env::clean(&mut cmd);
                 cmd.arg("-jar")
                     .arg(&installer_filename)
                     .arg("--installServer")
@@ -877,7 +882,7 @@ pub async fn open_instance_addons_folder(app: tauri::AppHandle, id: String) -> R
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open")
+        crate::host_env::clean(&mut std::process::Command::new("xdg-open"))
             .arg(target)
             .spawn()
             .map_err(|e| e.to_string())?;

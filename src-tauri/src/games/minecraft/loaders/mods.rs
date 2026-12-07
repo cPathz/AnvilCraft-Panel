@@ -234,6 +234,7 @@ async fn run_neoforge_installer(
         "Java not found. Install a Java runtime from Settings \u{2192} Portable Java, or set the JAVA_HOME environment variable.".to_string()
     })?;
     let mut std_cmd = std::process::Command::new(&java_exe);
+    crate::host_env::clean(&mut std_cmd);
     std_cmd
         .arg("-jar")
         .arg(&installer_path)
@@ -563,6 +564,7 @@ impl LoaderStrategy for ForgeLoader {
             "Java not found. Install a Java runtime from Settings \u{2192} Portable Java, or set the JAVA_HOME environment variable.".to_string()
         })?;
         let mut std_cmd = std::process::Command::new(&java_exe);
+        crate::host_env::clean(&mut std_cmd);
         std_cmd
             .arg("-jar")
             .arg(&installer_path)

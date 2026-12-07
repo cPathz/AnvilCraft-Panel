@@ -121,6 +121,7 @@ impl HelperProcesses {
             procs.remove(name); // terminó: se reemplaza
         }
         let mut cmd = Command::new(&spec.program);
+        crate::host_env::clean(&mut cmd);
         cmd.args(&spec.args).current_dir(&spec.cwd).envs(spec.env.iter().cloned());
         cmd.stdin(Stdio::null()).stdout(out).stderr(err);
         #[cfg(windows)]

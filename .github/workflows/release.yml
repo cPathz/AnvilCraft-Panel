@@ -6,10 +6,11 @@
 #   además crea un Release en BORRADOR con los instaladores adjuntos. Se publica
 #   a mano desde GitHub, después de revisarlo.
 #
-# El actualizador está apagado (`createUpdaterArtifacts: false`), así que no se
-# firman artefactos de actualización ni hacen falta secretos. Para activarlo:
-# cargar TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) en Settings → Secrets y pasarlos
-# al paso de tauri-action.
+# Actualizador: se firman los instaladores con TAURI_SIGNING_PRIVATE_KEY y
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD (Settings → Secrets → Actions) y, en los
+# tags, tauri-action sube `latest.json` al Release. La app lo busca en
+# releases/latest/download/latest.json: solo cuenta el Release PUBLICADO más
+# nuevo (los borradores no). Sin los secretos, el build falla.
 name: Build
 
 on:
@@ -72,6 +73,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: "AnvilCraft Panel ${{ github.ref_name }}"

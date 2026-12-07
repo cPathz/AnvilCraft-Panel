@@ -25,7 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "publisher": "Luis Macias (cPathz)",
     "copyright": "© 2025-2026 AnvilCraft Panel",
@@ -39,8 +39,10 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": [],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxMzg0MkZGNTEwOUFCMkUKUldRdXF3bFIvMEk0QVhvZkFhSFF5Z0JaNW04ZUthVlZ2Mm9UMmg0ZUV5RTA4bUFnZHhBNEtJcmUK"
+      "endpoints": [
+        "https://github.com/cPathz/AnvilCraft-Panel/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJFNTYxRDBEOTM4OUVDN0EKUldSNjdJbVREUjFXdmxzNFFwdGtPcDR2VEs1WmhlMjdkanlwaDVLeWpHcUhvYktNWFoyN1huRHAK"
     },
     "process": {}
   }

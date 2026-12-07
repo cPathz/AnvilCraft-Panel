@@ -14,10 +14,9 @@
     import { listen } from "@tauri-apps/api/event";
     import { openUrl } from "@tauri-apps/plugin-opener";
 
-    // El actualizador está apagado (`createUpdaterArtifacts: false`, sin
-    // endpoints ni firma). Mientras tanto el botón abre la página de Releases.
-    // Al activarlo (claves de firma + endpoint), poner esto en true.
-    const UPDATER_ENABLED = false;
+    // Actualizador activo desde la 0.2.0 (clave nueva, `latest.json` en el
+    // Release). En false, el botón solo abre la página de Releases.
+    const UPDATER_ENABLED = true;
     const RELEASES_URL = "https://github.com/cPathz/AnvilCraft-Panel/releases";
 
     let checking = $state(false);

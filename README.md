@@ -1,7 +1,7 @@
 # AnvilCraft Panel
 
 ![Status](https://img.shields.io/badge/Status-Beta-purple?style=flat-square)
-![Version](https://img.shields.io/badge/Version-v0.2.2-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v0.2.3-blue?style=flat-square)
 ![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux-informational?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)
 

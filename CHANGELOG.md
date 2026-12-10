@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## Sin publicar
+## 0.2.3 — 2026-12-09
+
+Linux: la ventana ya no sale en blanco con GPUs Intel viejas en Wayland, y la
+app no queda colgada si muere la página. Nombres internos de AnvilFork a
+AnvilCraft.
 
 ### Fixed (Linux)
 - **Ventana en blanco con GPU Intel vieja (Haswell) en Wayland**, que la
@@ -19,7 +23,11 @@ All notable changes to this project will be documented in this file.
   sin servidores corriendo, la app ahora se cierra por completo; con
   servidores, recarga la página (hasta 3 veces en 2 min) y si sigue muriendo
   los detiene en orden y se cierra (`webview_guard.rs`).
-  Pendiente de probar en la T440p (Haswell, CachyOS, KDE Wayland).
+  **Probado** en la T440p (Intel HD 4600 Haswell, CachyOS, KDE Wayland) con
+  el AppImage, sin variables de entorno: se ve bien en dos arranques
+  seguidos, imprime el aviso de `WEBKIT_DISABLE_COMPOSITING_MODE=1` y al
+  cerrarla no queda ningún proceso. Sin probar todavía: el `.deb` y
+  `ANVILCRAFT_GPU_COMPOSITING=1`.
 
 ### Changed
 - **Nombres internos de "AnvilFork" a "AnvilCraft"** (el proyecto sigue la

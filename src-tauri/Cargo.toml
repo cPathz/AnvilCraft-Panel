@@ -60,6 +60,8 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Securit
 # equivalente al "job" de Windows). Ya estaba en Cargo.lock por otras deps.
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+# Vigilar el proceso de la página (webview_guard.rs). La misma que usa wry.
+webkit2gtk = "2.0"
 
 [profile.release]
 panic = "abort" # Reduce binary size

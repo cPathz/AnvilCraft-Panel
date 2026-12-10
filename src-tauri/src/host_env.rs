@@ -8,7 +8,9 @@
 //! fallar o no abrir.
 //!
 //! `clean` quita de cada variable las rutas que apuntan dentro de `$APPDIR`.
-//! Fuera de un AppImage (Windows, `.deb`, desarrollo) no cambia nada.
+//! Además (en todo Linux) les devuelve el `LD_PRELOAD` original y no les pasa
+//! el ajuste de WebKit que pone la app al arrancar (ver `wayland_fix`).
+//! En Windows no cambia nada.
 
 use std::process::Command;
 
@@ -42,6 +44,13 @@ pub fn plan(vars: impl IntoIterator<Item = (String, String)>, appdir: &str) -> V
 pub fn clean(cmd: &mut Command) -> &mut Command {
     if !cfg!(target_os = "linux") {
         return cmd;
+    }
+    let env = |k: &str| std::env::var(k).ok();
+    for (key, value) in crate::wayland_fix::child_env_fixes(env, crate::wayland_fix::we_set_compositing()) {
+        match value {
+            Some(v) => cmd.env(key, v),
+            None => cmd.env_remove(key),
+        };
     }
     let Some(appdir) = std::env::var("APPDIR").ok().filter(|_| std::env::var_os("APPIMAGE").is_some()) else {
         return cmd;

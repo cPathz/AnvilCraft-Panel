@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## Sin publicar
 
+### Fixed (Linux)
+- **Ventana en blanco con GPU Intel vieja (Haswell) en Wayland**, que la
+  0.2.2 no cubría. Dos causas:
+  1. El arreglo de la 0.2.2 (`LD_PRELOAD` de la `libwayland` del sistema) se
+     quitaba enseguida, así que el proceso que dibuja la página
+     (`WebKitWebProcess`) no la heredaba. Ahora se deja puesta y solo se les
+     quita a los programas que lanza la app (Java, playit, `xdg-open`).
+  2. La composición por GPU de WebKit deja la ventana en blanco sin ningún
+     error en esas GPUs. Ahora la app pone
+     `WEBKIT_DISABLE_COMPOSITING_MODE=1` al arrancar en Linux (si el usuario
+     no la puso ya). Para volver a usar la GPU: `ANVILCRAFT_GPU_COMPOSITING=1`.
+- **Proceso colgado si muere la página** (`EGL_BAD_PARAMETER. Aborting...`):
+  sin servidores corriendo, la app ahora se cierra por completo; con
+  servidores, recarga la página (hasta 3 veces en 2 min) y si sigue muriendo
+  los detiene en orden y se cierra (`webview_guard.rs`).
+  Pendiente de probar en la T440p (Haswell, CachyOS, KDE Wayland).
+
 ### Changed
 - **Nombres internos de "AnvilFork" a "AnvilCraft"** (el proyecto sigue la
   línea principal AnvilCraft Panel): carpetas temporales de los tests, canal

@@ -13,6 +13,7 @@ pub mod security;
 pub mod settings;
 pub mod modules;
 pub mod host_env;
+pub mod webview_guard;
 pub mod wayland_fix;
 
 
@@ -38,6 +39,8 @@ pub fn run() {
             // Forzar el título correcto desde Rust
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_title(&format!("AnvilCraft Panel v.{} (beta)", env!("CARGO_PKG_VERSION")));
+                // Linux: si muere el proceso de la página, no quedar colgada.
+                webview_guard::watch(&window);
             }
 
             let app_data = app_handle.path().app_data_dir().unwrap();

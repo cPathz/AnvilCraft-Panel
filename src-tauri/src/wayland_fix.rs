@@ -17,12 +17,34 @@
 //! No se toca el AppImage al compilar: así la firma del actualizador sigue
 //! valiendo para el archivo que se publica.
 //!
-//! En el proceso relanzado se devuelve `LD_PRELOAD` a su valor original para
-//! que los procesos hijos (Java, TShock, playit) no la hereden.
+//! `LD_PRELOAD` se **deja puesta** en el proceso relanzado: WebKit arranca sus
+//! propios procesos (`WebKitWebProcess`, que es el que dibuja la página) y
+//! tienen que heredarla. En la 0.2.2 se quitaba enseguida, así que esos
+//! procesos cargaban otra vez la `libwayland` vieja (`EGL_BAD_PARAMETER`).
+//! A los programas que lanza la app (Java, playit, `xdg-open`) se les
+//! devuelve el valor original con [`child_env_fixes`] (vía `host_env::clean`).
+//!
+//! ## Composición por GPU apagada (`WEBKIT_DISABLE_COMPOSITING_MODE=1`)
+//!
+//! En GPUs Intel viejas (Haswell, driver `crocus`) la composición acelerada de
+//! WebKit deja la ventana en blanco **sin ningún error**: no hay forma de
+//! detectarlo antes de crear la ventana. Por eso en Linux se apaga siempre al
+//! arrancar, salvo que el usuario ya haya puesto esa variable (se respeta su
+//! valor) o pida la GPU con `ANVILCRAFT_GPU_COMPOSITING=1`. Costo: la página se
+//! compone por CPU; para un panel no se nota.
 
 /// Variable que marca que ya se relanzó. Su valor es el `LD_PRELOAD` que había
-/// antes (vacío si no había), para restaurarlo.
+/// antes (vacío si no había), para devolvérselo a los programas que lanza la app.
 pub const GUARD: &str = "ANVILCRAFT_WAYLAND_FIX";
+
+/// Variable de WebKitGTK que apaga la composición por GPU.
+pub const COMPOSITING_VAR: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
+
+/// Con `=1`, la app no apaga la composición por GPU.
+pub const GPU_OPT_IN: &str = "ANVILCRAFT_GPU_COMPOSITING";
+
+/// La app puso `COMPOSITING_VAR` (para no pasársela a sus programas hijos).
+static SET_COMPOSITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Rutas donde las distros ponen la `libwayland-client` del sistema.
 pub const SYSTEM_LIBWAYLAND: &[&str] = &[
@@ -62,11 +84,45 @@ pub fn plan(env: impl Fn(&str) -> Option<String>, exists: impl Fn(&str) -> bool)
     }
 }
 
-/// Aplica el arreglo. En Linux puede no volver (reemplaza el proceso).
+/// ¿Hay que apagar la composición por GPU? (solo se llama en Linux)
+pub fn compositing_plan(env: impl Fn(&str) -> Option<String>) -> bool {
+    // El usuario ya decidió (con el valor que sea): no tocar.
+    if env(COMPOSITING_VAR).is_some() {
+        return false;
+    }
+    env(GPU_OPT_IN).as_deref() != Some("1")
+}
+
+/// La app puso `WEBKIT_DISABLE_COMPOSITING_MODE` al arrancar.
+pub fn we_set_compositing() -> bool {
+    SET_COMPOSITING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Cambios de entorno para los programas que lanza la app: devolver el
+/// `LD_PRELOAD` original (guardado en `GUARD`) y no pasar los ajustes de
+/// WebKit. `(variable, None)` = quitarla.
+pub fn child_env_fixes(env: impl Fn(&str) -> Option<String>, we_set_compositing: bool) -> Vec<(String, Option<String>)> {
+    let mut out = Vec::new();
+    if let Some(prev) = env(GUARD) {
+        let prev = prev.trim().to_string();
+        out.push(("LD_PRELOAD".to_string(), (!prev.is_empty()).then_some(prev)));
+        out.push((GUARD.to_string(), None));
+    }
+    if we_set_compositing {
+        out.push((COMPOSITING_VAR.to_string(), None));
+    }
+    out
+}
+
+/// Aplica los arreglos. En Linux puede no volver (reemplaza el proceso).
+/// Va al inicio de `main`, antes de crear hilos y la ventana.
 /// En otros sistemas no hace nada.
 pub fn apply() {
     #[cfg(target_os = "linux")]
-    linux::apply();
+    {
+        linux::relaunch_if_needed();
+        linux::disable_compositing_if_needed();
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -74,15 +130,10 @@ mod linux {
     use std::os::unix::process::CommandExt;
     use std::process::Command;
 
-    pub fn apply() {
-        // Proceso ya relanzado: devolver LD_PRELOAD a como estaba y seguir.
-        if let Some(prev) = std::env::var_os(super::GUARD) {
-            if prev.is_empty() {
-                std::env::remove_var("LD_PRELOAD");
-            } else {
-                std::env::set_var("LD_PRELOAD", prev);
-            }
-            std::env::remove_var(super::GUARD);
+    pub fn relaunch_if_needed() {
+        // Proceso ya relanzado: LD_PRELOAD se queda (la necesitan los procesos
+        // de WebKit). A los programas propios se les quita en host_env::clean.
+        if std::env::var_os(super::GUARD).is_some() {
             return;
         }
 
@@ -108,6 +159,20 @@ mod linux {
         // Si exec falla, seguimos como siempre (puede salir en blanco, pero
         // no peor que antes).
         eprintln!("[wayland_fix] no se pudo relanzar con LD_PRELOAD: {err}");
+    }
+
+    pub fn disable_compositing_if_needed() {
+        if !super::compositing_plan(|k| std::env::var(k).ok()) {
+            return;
+        }
+        // Seguro: todavía no hay otros hilos (inicio de main).
+        std::env::set_var(super::COMPOSITING_VAR, "1");
+        super::SET_COMPOSITING.store(true, std::sync::atomic::Ordering::Relaxed);
+        eprintln!(
+            "[linux] {}=1 (ventana en blanco con GPUs viejas); para usar la GPU: {}=1",
+            super::COMPOSITING_VAR,
+            super::GPU_OPT_IN
+        );
     }
 }
 
@@ -177,6 +242,48 @@ mod tests {
     #[test]
     fn sin_lib_del_sistema_no_hace_nada() {
         assert_eq!(run(BASE, &[]), None);
+    }
+
+    fn env_de(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: HashMap<String, String> = vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        move |k| map.get(k).cloned()
+    }
+
+    #[test]
+    fn apaga_la_composicion_por_defecto() {
+        assert!(compositing_plan(env_de(&[])));
+        assert!(compositing_plan(env_de(&[(GPU_OPT_IN, "0")])));
+    }
+
+    #[test]
+    fn respeta_lo_que_puso_el_usuario() {
+        assert!(!compositing_plan(env_de(&[(COMPOSITING_VAR, "0")])));
+        assert!(!compositing_plan(env_de(&[(COMPOSITING_VAR, "1")])));
+        assert!(!compositing_plan(env_de(&[(COMPOSITING_VAR, "")])));
+        assert!(!compositing_plan(env_de(&[(GPU_OPT_IN, "1")])));
+    }
+
+    #[test]
+    fn los_hijos_recuperan_el_ld_preload_original() {
+        // Sin LD_PRELOAD previo: se les quita.
+        let r = child_env_fixes(env_de(&[(GUARD, ""), ("LD_PRELOAD", ARCH)]), false);
+        assert_eq!(r, vec![("LD_PRELOAD".to_string(), None), (GUARD.to_string(), None)]);
+        // Con uno previo: se les devuelve ese.
+        let r = child_env_fixes(env_de(&[(GUARD, "/opt/x.so"), ("LD_PRELOAD", "/usr/lib/libwayland-client.so.0:/opt/x.so")]), false);
+        assert_eq!(r, vec![("LD_PRELOAD".to_string(), Some("/opt/x.so".to_string())), (GUARD.to_string(), None)]);
+    }
+
+    #[test]
+    fn los_hijos_no_heredan_el_ajuste_de_webkit_que_puso_la_app() {
+        let r = child_env_fixes(env_de(&[]), true);
+        assert_eq!(r, vec![(COMPOSITING_VAR.to_string(), None)]);
+        // Si lo puso el usuario, se respeta y se hereda.
+        assert!(child_env_fixes(env_de(&[(COMPOSITING_VAR, "1")]), false).is_empty());
+    }
+
+    #[test]
+    fn sin_relanzar_no_toca_ld_preload_de_los_hijos() {
+        assert!(child_env_fixes(env_de(&[("LD_PRELOAD", "/opt/x.so")]), false).is_empty());
     }
 
     #[test]

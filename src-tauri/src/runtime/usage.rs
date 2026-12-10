@@ -8,6 +8,10 @@
 //!   todos los núcleos llenos. Se calcula entre una lectura y la anterior,
 //!   así que la primera da 0.
 //! - Tiene su propio lock, nunca el de los procesos (regla de `runtime`).
+//! - En Linux, `sysinfo` lista también cada **hilo** como si fuera un proceso
+//!   hijo, con la memoria de todo el proceso. Sumarlos multiplicaba la RAM por
+//!   la cantidad de hilos (un Java de 1.5 GB salía como ~72 GB). Los hilos no
+//!   se piden y, si aparecen, no se cuentan.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -38,7 +42,7 @@ impl UsageMeter {
         sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
-            ProcessRefreshKind::nothing().with_memory().with_cpu(),
+            ProcessRefreshKind::nothing().with_memory().with_cpu().without_tasks(),
         );
         let procs: Vec<Proc> = sys
             .processes()
@@ -48,6 +52,7 @@ impl UsageMeter {
                 parent: info.parent().map(Pid::as_u32),
                 memory: info.memory(),
                 cpu: info.cpu_usage(),
+                is_thread: info.thread_kind().is_some(),
             })
             .collect();
         let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
@@ -70,6 +75,9 @@ struct Proc {
     memory: u64,
     /// Porcentaje de **un** núcleo (sysinfo: puede pasar de 100).
     cpu: f32,
+    /// Es un hilo (Linux), no un proceso: su memoria y CPU ya están en el
+    /// proceso dueño.
+    is_thread: bool,
 }
 
 /// Suma `root` y todos sus descendientes. La CPU se pasa a porcentaje de la
@@ -79,7 +87,7 @@ fn tree_usage(procs: &[Proc], root: u32, cores: usize) -> Option<ResourceUsage> 
     let by_pid: HashMap<u32, &Proc> = procs.iter().map(|p| (p.pid, p)).collect();
     by_pid.get(&root)?;
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-    for p in procs {
+    for p in procs.iter().filter(|p| !p.is_thread) {
         if let Some(parent) = p.parent {
             children.entry(parent).or_default().push(p.pid);
         }
@@ -112,7 +120,25 @@ mod tests {
     const MB: u64 = 1024 * 1024;
 
     fn p(pid: u32, parent: Option<u32>, mb: u64, cpu: f32) -> Proc {
-        Proc { pid, parent, memory: mb * MB, cpu }
+        Proc { pid, parent, memory: mb * MB, cpu, is_thread: false }
+    }
+
+    fn hilo(pid: u32, dueno: u32, mb: u64, cpu: f32) -> Proc {
+        Proc { pid, parent: Some(dueno), memory: mb * MB, cpu, is_thread: true }
+    }
+
+    /// Linux: los hilos del Java salen como "hijos" con la memoria de todo el
+    /// proceso. No se suman (antes: 1.5 GB x 48 hilos = ~72 GB).
+    #[test]
+    fn no_suma_los_hilos_como_procesos() {
+        let mut procs = vec![p(1, None, 900, 0.0), p(10, Some(1), 1500, 80.0)];
+        for i in 0..48 {
+            procs.push(hilo(100 + i, 10, 1500, 2.0));
+        }
+        procs.push(p(11, Some(10), 20, 0.0)); // un hijo de verdad sí cuenta
+        let u = tree_usage(&procs, 10, 4).unwrap();
+        assert_eq!(u.ram_mb, 1520);
+        assert!((u.cpu_percent - 20.0).abs() < 0.01, "{}", u.cpu_percent);
     }
 
     /// El `java` de Oracle (intermediario) + el Java real como hijo: cuenta

@@ -9,6 +9,12 @@ app no queda colgada si muere la página. Nombres internos de AnvilFork a
 AnvilCraft.
 
 ### Fixed (Linux)
+- **Medidor de RAM inflado** (la T440p mostraba 72.7 GB con 15.5 GB de RAM):
+  en Linux `sysinfo` lista cada hilo de Java como un proceso hijo con la
+  memoria de todo el proceso, y el medidor los sumaba (RAM x cantidad de
+  hilos). Ahora no se piden los hilos y, si aparecen, no se cuentan
+  (`runtime/usage.rs`, test `no_suma_los_hilos_como_procesos`). También
+  inflaba la CPU. Pendiente de confirmar en la laptop.
 - **Ventana en blanco con GPU Intel vieja (Haswell) en Wayland**, que la
   0.2.2 no cubría. Dos causas:
   1. El arreglo de la 0.2.2 (`LD_PRELOAD` de la `libwayland` del sistema) se

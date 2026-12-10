@@ -370,7 +370,7 @@ mod tests {
         por_nombre.program = PathBuf::from("PING.EXE"); // lo buscaría en el PATH
         assert!(h.start("prueba.x", &por_nombre).is_err());
         let mut no_existe = ping(1);
-        no_existe.program = std::env::temp_dir().join("no-existe-anvilfork.exe");
+        no_existe.program = std::env::temp_dir().join("no-existe-anvilcraft.exe");
         assert!(h.start("prueba.x", &no_existe).is_err());
         for malo in ["", "con espacio", "a/b", "..\\x", &"x".repeat(65)] {
             assert!(h.start(malo, &ping(1)).is_err(), "{malo:?}");
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn la_salida_va_al_log() {
-        let dir = std::env::temp_dir().join(format!("anvilfork-helper-log-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvilcraft-helper-log-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let spec = ping(1).log_to(dir.join("sub").join("ping.log"));
         let h = HelperProcesses::new();

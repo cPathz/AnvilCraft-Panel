@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     fn instancia(nombre: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("anvilfork-tml-mods-{nombre}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-tml-mods-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(mods_dir(&d)).unwrap();
         d
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn sin_carpeta_o_con_json_roto_no_falla() {
-        let d = std::env::temp_dir().join(format!("anvilfork-tml-mods-vacia-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-tml-mods-vacia-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         assert!(list(&d).is_empty());
         let d = instancia("roto");

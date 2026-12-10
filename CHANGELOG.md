@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## Sin publicar
+
+### Changed
+- **Nombres internos de "AnvilFork" a "AnvilCraft"** (el proyecto sigue la
+  línea principal AnvilCraft Panel): carpetas temporales de los tests, canal
+  local de playit en Windows (`anvilcraft-playit-<PID>`) y variables
+  `ANVILCRAFT_SIGNED_FILE` / `ANVILCRAFT_ZIPS`. Nada visible para el usuario.
+- **Registro de mods de Workshop:** ahora `anvilcraft-workshop.json`. El
+  viejo `anvilfork-workshop.json` se sigue leyendo si no hay uno nuevo y se
+  borra al guardar (también al importar un ZIP que lo traiga: el aviso de
+  riesgo se vuelve a pedir igual). Tests nuevos para los tres casos.
+- **Preferencias de la interfaz** (orden de addons, filtro de la galería):
+  claves `anvilcraft.*`; se lee la `anvilfork.*` si no hay nueva y se borra
+  al guardar.
+
 ## 0.2.2 — 2026-12-07
 
 Arreglos de Linux: AppImage en Wayland, aviso para el .deb, entorno limpio

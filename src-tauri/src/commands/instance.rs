@@ -1519,7 +1519,7 @@ mod papelera_tests {
     #[test]
     #[ignore]
     fn la_carpeta_va_a_la_papelera() {
-        let d = std::env::temp_dir().join(format!("anvilfork-prueba-papelera-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-prueba-papelera-{}", std::process::id()));
         fs::create_dir_all(d.join("server").join("worlds")).unwrap();
         fs::write(d.join("server").join("worlds").join("Mundo.wld"), b"x").unwrap();
         to_recycle_bin(&d).unwrap();

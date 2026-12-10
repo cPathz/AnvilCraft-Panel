@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn para_compartir_por_internet_pide_lista_blanca_y_online_mode() {
-        let d = std::env::temp_dir().join(format!("anvilfork-mc-internet-{}", uuid::Uuid::new_v4()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-mc-internet-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("server.properties");
         let protegido = |texto: Option<&str>| {

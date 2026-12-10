@@ -125,10 +125,10 @@ async fn signature_output(exe: &Path) -> Result<String, String> {
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        "$s = Get-AuthenticodeSignature -LiteralPath $env:ANVILFORK_SIGNED_FILE; \"$($s.Status)|$($s.SignerCertificate.Subject)\"",
+        "$s = Get-AuthenticodeSignature -LiteralPath $env:ANVILCRAFT_SIGNED_FILE; \"$($s.Status)|$($s.SignerCertificate.Subject)\"",
     ])
     .env_remove("PSModulePath")
-    .env("ANVILFORK_SIGNED_FILE", exe)
+    .env("ANVILCRAFT_SIGNED_FILE", exe)
     .stdin(std::process::Stdio::null())
     .kill_on_drop(true);
     #[cfg(windows)]
@@ -245,7 +245,7 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn la_firma_se_mira_de_verdad() {
-        let d = std::env::temp_dir().join(format!("anvilfork-steamcmd-firma-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-steamcmd-firma-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let falso = d.join("steamcmd.exe");

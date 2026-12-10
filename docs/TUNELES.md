@@ -420,7 +420,7 @@ nada nuevo.
 |---|---|
 | **El secreto** | archivo propio del módulo, p. ej. `%APPDATA%\AnvilFork\modules\playit\playit.toml`, con permisos solo para el usuario. **Nunca** en `instance.json` ni en `settings.json`, **nunca** impreso en logs, consola ni chat, **nunca** en la línea de comandos (`--secret`) |
 | **El bridge (IA)** | el bridge **no** expone nada del túnel al principio. Ni el secreto, ni el código de reclamo, ni `set_secret`/`reset_secret`. Si algún día se expone algo, solo la dirección pública y el estado |
-| **Canal local** | nombre de pipe propio del panel (`\\.\pipe\anvilfork-playit-...`): con nombre propio, solo el mismo usuario entra [COD] |
+| **Canal local** | nombre de pipe propio del panel (`\\.\pipe\anvilcraft-playit-...`): con nombre propio, solo el mismo usuario entra [COD] |
 | **Qué se expone** | el puerto del juego queda abierto a **todo internet** a través de playit. La IP de la casa no se ve. El tráfico del juego pasa por playit sin cifrado propio del juego |
 | **IP de los jugadores** | sin "Proxy Protocol", el server ve las conexiones como si vinieran **de la propia PC** (el agente se conecta a `127.0.0.1`) [NV, deducción]. Consecuencia: **los baneos por IP de TShock/Minecraft dejan de servir** y la consola mostraría la IP local. Terraria y Minecraft vanilla no entienden Proxy Protocol [NV]. Banear por cuenta/nombre, no por IP. Confirmarlo en la prueba (§5, prueba A, paso 5) |
 | **Desvincular** | borrar el archivo del secreto **y** quitar el agente en la web de playit (si solo se borra el archivo, la clave sigue valiendo en playit) [NV: no hay pedido documentado para revocar desde el agente] |
@@ -912,7 +912,7 @@ clave y vínculo; `playit/api.rs`: cliente de la API). Feature
   `--secret-path`, nunca en los argumentos.
 - **Agente:** `playitd-2.0.2.exe` en la misma carpeta, reverificado
   (tamaño + SHA-256) **antes de cada arranque**; si no coincide, no corre.
-  El canal local es `\\.\pipe\anvilfork-playit-<PID del panel>`.
+  El canal local es `\\.\pipe\anvilcraft-playit-<PID del panel>`.
 - **Túneles:** siempre hacia `127.0.0.1` y el puerto de la instancia, TCP,
   plantilla `terraria` o `minecraft-java`.
 - **Tests:** 9 con un servidor falso, como playit (vincular paso a paso,

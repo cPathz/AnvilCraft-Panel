@@ -716,7 +716,7 @@ mod tests {
 
     #[test]
     fn sin_jugadores_no_hay_copia() {
-        let dir = std::env::temp_dir().join(format!("anvilfork-sin-jugadores-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvilcraft-sin-jugadores-{}", std::process::id()));
         let worlds = dir.join("server").join("worlds");
         fs::create_dir_all(&worlds).unwrap();
         fs::write(worlds.join("Mundo.wld"), b"mundo").unwrap();
@@ -735,7 +735,7 @@ mod tests {
 
     #[test]
     fn la_pila_de_tshock_sube_a_64_mib_y_nada_mas_cambia() {
-        let dir = std::env::temp_dir().join(format!("anvilfork-pila-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvilcraft-pila-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let exe = dir.join(EXE);
         let antes = pe_falso(1536 * 1024);
@@ -770,7 +770,7 @@ mod tests {
 
     /// `<tmp>/AppData/instances/t` con TShock y .NET "instalados" (vacíos).
     fn appdata(nombre: &str, con_tshock: bool, con_dotnet: bool) -> PathBuf {
-        let raiz = std::env::temp_dir().join(format!("anvilfork-terraria-{nombre}-{}", std::process::id()));
+        let raiz = std::env::temp_dir().join(format!("anvilcraft-terraria-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&raiz);
         let inst = raiz.join("instances").join("t");
         fs::create_dir_all(inst.join("server")).unwrap();
@@ -838,7 +838,7 @@ mod tests {
     #[test]
     fn instancia_fuera_de_instances_no_arranca() {
         // El .NET sale de `<AppData>/instances/<x>`: en otro lugar, error.
-        let raiz = std::env::temp_dir().join(format!("anvilfork-terraria-suelta-{}", std::process::id()));
+        let raiz = std::env::temp_dir().join(format!("anvilcraft-terraria-suelta-{}", std::process::id()));
         fs::create_dir_all(raiz.join("server")).unwrap();
         fs::write(raiz.join("server").join(EXE), b"").unwrap();
         assert!(TERRARIA.build_command(&instancia(TerrariaSettings::default()), &raiz).is_err());
@@ -965,7 +965,7 @@ mod tests {
 
     #[test]
     fn la_contrasena_va_al_config_json_de_tshock() {
-        let dir = std::env::temp_dir().join(format!("anvilfork-tshock-pw-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvilcraft-tshock-pw-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let cfg = dir.join("tshock").join("config.json");
 

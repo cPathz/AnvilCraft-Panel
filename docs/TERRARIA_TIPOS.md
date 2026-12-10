@@ -381,7 +381,7 @@ el aviso de riesgo (punto 6).
 **3. Bajar:** con SteamCMD (`+login anonymous +workshop_download_item 1281930 <id>`).
 SteamCMD se baja la primera vez (~45 MB con su actualización) y solo se usa
 si `steamcmd.exe` trae la **firma de Valve** válida. Vive en
-`%APPDATA%\AnvilFork\runtimes\steamcmd\`, y lo que baja en una carpeta
+`%APPDATA%\AnvilCraftPanel\runtimes\steamcmd\`, y lo que baja en una carpeta
 de trabajo aparte, nunca en el Steam del usuario.
 
 **4. Instalar:** de las carpetas de versión que trae el mod se elige la
@@ -477,11 +477,11 @@ por cercanía funcionó. El amigo perdió la conexión dos veces, ambas a los
 78 s de entrar, y después quedó estable: sin causa encontrada en el log
 del server (solo "Connection lost").
 
-**Dónde queda todo:** SteamCMD en `%APPDATA%\AnvilFork\runtimes\steamcmd\`
-(~160 MB después de actualizarse), lo que baja en `%APPDATA%\AnvilFork\workshop\`,
+**Dónde queda todo:** SteamCMD en `%APPDATA%\AnvilCraftPanel\runtimes\steamcmd\`
+(~160 MB después de actualizarse), lo que baja en `%APPDATA%\AnvilCraftPanel\workshop\`,
 y la lista de mods de Workshop de cada instancia en
-`server\tml\anvilfork-workshop.json` (número de cada mod y si se aceptó el
-riesgo).
+`server\tml\anvilcraft-workshop.json` (número de cada mod y si se aceptó el
+riesgo; antes `anvilfork-workshop.json`, que se sigue leyendo y se renombra al guardar).
 
 ## 9. Decisiones para Luis
 

@@ -278,7 +278,7 @@ fn make_executable(path: &Path) -> Result<(), String> {
 /// El canal local de este agente: uno por panel, así dos paneles abiertos
 /// no hablan con el agente del otro. Windows: un named pipe.
 pub fn pipe_name() -> String {
-    format!(r"\\.\pipe\anvilfork-playit-{}", std::process::id())
+    format!(r"\\.\pipe\anvilcraft-playit-{}", std::process::id())
 }
 
 /// Largo máximo de la ruta de un socket Unix (`sun_path` son 108 bytes con

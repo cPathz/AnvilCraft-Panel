@@ -29,7 +29,8 @@
     // --- Búsqueda, filtros y orden (solo en pantalla) ---
     type SortKey = "name" | "version" | "author" | "size" | "status";
     type StatusFilter = "all" | "enabled" | "disabled";
-    const SORT_STORAGE = "anvilfork.addons.sort";
+    const SORT_STORAGE = "anvilcraft.addons.sort";
+    const SORT_STORAGE_OLD = "anvilfork.addons.sort"; // nombre de antes (AnvilFork)
 
     let search = $state("");
     let statusFilter = $state<StatusFilter>("all");
@@ -39,7 +40,7 @@
 
     // El orden elegido se recuerda entre visitas (si el navegador lo permite).
     try {
-        const saved = JSON.parse(localStorage.getItem(SORT_STORAGE) ?? "null");
+        const saved = JSON.parse(localStorage.getItem(SORT_STORAGE) ?? localStorage.getItem(SORT_STORAGE_OLD) ?? "null");
         if (saved && ["name", "version", "author", "size", "status"].includes(saved.key)) {
             sortKey = saved.key;
             sortAsc = saved.asc !== false;
@@ -55,6 +56,7 @@
         }
         try {
             localStorage.setItem(SORT_STORAGE, JSON.stringify({ key: sortKey, asc: sortAsc }));
+            localStorage.removeItem(SORT_STORAGE_OLD);
         } catch {}
     }
 

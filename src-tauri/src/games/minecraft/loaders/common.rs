@@ -242,7 +242,7 @@ mod tests {
     const HOLA: &str = "b221d9dbb083a7f33428d7c2a3c3198ae925614d70210e28716ccaa7cd4ddb79";
 
     fn archivo(nombre: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("anvilfork-sha-{nombre}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("anvilcraft-sha-{nombre}-{}", std::process::id()));
         fs::write(&p, b"hola").unwrap();
         p
     }

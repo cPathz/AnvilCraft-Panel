@@ -103,7 +103,7 @@ pub(crate) mod tests {
     use std::path::PathBuf;
 
     pub(crate) fn carpeta(nombre: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("anvilfork-mc-{nombre}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvilcraft-mc-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

@@ -502,7 +502,7 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     fn tmp(nombre: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("anvilfork-install-{nombre}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-install-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -718,7 +718,7 @@ mod tests {
     /// Prueba real, sin red: instala .NET y TShock desde zips oficiales ya
     /// descargados (se verifican igual), arranca el server y lo apaga.
     ///
-    /// `ANVILFORK_ZIPS=<carpeta con los dos zips, con su nombre oficial>`
+    /// `ANVILCRAFT_ZIPS=<carpeta con los dos zips, con su nombre oficial>`
     /// `cargo test --lib instalacion_real -- --ignored --nocapture`
     #[test]
     #[ignore]
@@ -727,7 +727,7 @@ mod tests {
         use crate::games::GameStrategy;
         use crate::models::{Instance, InstanceEngine, InstanceSettings, InstanceState};
 
-        let zips = PathBuf::from(std::env::var("ANVILFORK_ZIPS").expect("ANVILFORK_ZIPS"));
+        let zips = PathBuf::from(std::env::var("ANVILCRAFT_ZIPS").expect("ANVILCRAFT_ZIPS"));
         let app_data = tmp("real");
         let downloads = app_data.join("downloads");
         fs::create_dir_all(&downloads).unwrap();

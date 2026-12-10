@@ -23,7 +23,10 @@ pub const TML_APP_ID: u64 = 1281930;
 pub const MAX_ITEM_SIZE: u64 = 1024 * 1024 * 1024;
 /// Archivo del panel con lo instalado desde Workshop, en `server/tml/`
 /// (junto a la carpeta de mods; `enabled.json` es de tModLoader).
-const RECORD_FILE: &str = "anvilfork-workshop.json";
+const RECORD_FILE: &str = "anvilcraft-workshop.json";
+/// Nombre de antes (cuando el proyecto se llamaba AnvilFork). Se lee si no
+/// existe el nuevo y se borra al guardar.
+const LEGACY_RECORD_FILE: &str = "anvilfork-workshop.json";
 
 // ── el enlace ───────────────────────────────────────────────────────
 
@@ -445,11 +448,18 @@ fn record_path(instance_path: &Path) -> PathBuf {
     instance_path.join("server").join(super::TML_SAVE_DIR).join(RECORD_FILE)
 }
 
+fn legacy_record_path(instance_path: &Path) -> PathBuf {
+    instance_path.join("server").join(super::TML_SAVE_DIR).join(LEGACY_RECORD_FILE)
+}
+
 /// Un registro roto o ausente = vacío (no se pierde nada: los mods siguen en
 /// la carpeta, solo no se sabe de dónde vinieron).
 pub fn load_record(instance_path: &Path) -> Record {
-    fs::read_to_string(record_path(instance_path))
-        .ok()
+    let text = match fs::read_to_string(record_path(instance_path)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => fs::read_to_string(legacy_record_path(instance_path)),
+        r => r,
+    };
+    text.ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default()
 }
@@ -460,7 +470,13 @@ pub fn save_record(instance_path: &Path, r: &Record) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(r).map_err(|e| e.to_string())?;
-    fs::write(path, json).map_err(|e| e.to_string())
+    fs::write(path, json).map_err(|e| e.to_string())?;
+    // El nombre viejo ya no se usa: que no quede una copia desactualizada.
+    let old = legacy_record_path(instance_path);
+    if old.exists() {
+        fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Una instancia de tModLoader que llega en un ZIP: sus mods son código de
@@ -472,7 +488,7 @@ pub fn quarantine_imported(instance_path: &Path) -> Result<Vec<String>, String> 
     let names: Vec<String> = mods::list(instance_path).into_iter().map(|m| m.name).collect();
     mods::set_enabled(instance_path, &[])?;
     let mut rec = load_record(instance_path);
-    if rec.risk_accepted || record_path(instance_path).exists() {
+    if rec.risk_accepted || record_path(instance_path).exists() || legacy_record_path(instance_path).exists() {
         rec.risk_accepted = false;
         save_record(instance_path, &rec)?;
     }
@@ -664,7 +680,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn tmp(nombre: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("anvilfork-workshop-{nombre}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("anvilcraft-workshop-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -776,7 +792,7 @@ pub(crate) mod tests {
         // Nada de temporales sueltos.
         assert!(fs::read_dir(mods::mods_dir(&inst)).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().contains(".part-")));
         for n in ["instalar", "ms", "lib", "cli", "trampa", "raro"] {
-            let _ = fs::remove_dir_all(std::env::temp_dir().join(format!("anvilfork-workshop-{n}-{}", std::process::id())));
+            let _ = fs::remove_dir_all(std::env::temp_dir().join(format!("anvilcraft-workshop-{n}-{}", std::process::id())));
         }
     }
 
@@ -850,6 +866,49 @@ pub(crate) mod tests {
         assert_eq!(load_record(&inst), r);
         fs::write(record_path(&inst), "{roto").unwrap();
         assert_eq!(load_record(&inst), Record::default());
+        let _ = fs::remove_dir_all(inst);
+    }
+
+    fn escribir_viejo(inst: &Path, json: &str) -> PathBuf {
+        let viejo = legacy_record_path(inst);
+        fs::create_dir_all(viejo.parent().unwrap()).unwrap();
+        fs::write(&viejo, json).unwrap();
+        viejo
+    }
+
+    #[test]
+    fn lee_el_registro_con_el_nombre_viejo_y_lo_migra_al_guardar() {
+        let inst = tmp("registro-viejo");
+        let viejo = escribir_viejo(&inst, r#"{"risk_accepted":true,"mods":{"MagicStorage":"2563309347"}}"#);
+        let r = load_record(&inst);
+        assert!(r.risk_accepted);
+        assert_eq!(r.mods.get("MagicStorage").map(String::as_str), Some("2563309347"));
+        save_record(&inst, &r).unwrap();
+        assert!(record_path(&inst).exists());
+        assert!(!viejo.exists(), "no queda la copia vieja");
+        assert_eq!(load_record(&inst), r);
+        let _ = fs::remove_dir_all(inst);
+    }
+
+    #[test]
+    fn el_registro_nuevo_le_gana_al_viejo() {
+        let inst = tmp("registro-ambos");
+        escribir_viejo(&inst, r#"{"risk_accepted":true}"#);
+        save_record(&inst, &Record::default()).unwrap();
+        escribir_viejo(&inst, r#"{"risk_accepted":true}"#);
+        assert!(!load_record(&inst).risk_accepted);
+        let _ = fs::remove_dir_all(inst);
+    }
+
+    #[test]
+    fn un_zip_con_el_registro_viejo_vuelve_a_pedir_el_aviso() {
+        let inst = tmp("registro-viejo-zip");
+        let viejo = escribir_viejo(&inst, r#"{"risk_accepted":true,"mods":{"Bueno":"1"}}"#);
+        quarantine_imported(&inst).unwrap();
+        let rec = load_record(&inst);
+        assert!(!rec.risk_accepted, "el aviso se vuelve a pedir");
+        assert_eq!(rec.mods.get("Bueno").map(String::as_str), Some("1"));
+        assert!(!viejo.exists());
         let _ = fs::remove_dir_all(inst);
     }
 }

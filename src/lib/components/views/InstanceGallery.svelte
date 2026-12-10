@@ -10,11 +10,12 @@
     // Filtro por juego (etapa 3 de docs/MULTI_JUEGO.md). Se recuerda en este
     // equipo; si el juego elegido ya no tiene instancias, se muestran todas.
     type Filter = GameId | "all";
-    const FILTER_KEY = "anvilfork.gallery.game";
+    const FILTER_KEY = "anvilcraft.gallery.game";
+    const FILTER_KEY_OLD = "anvilfork.gallery.game"; // nombre de antes (AnvilFork)
 
     function loadFilter(): Filter {
         try {
-            const v = window.localStorage.getItem(FILTER_KEY);
+            const v = window.localStorage.getItem(FILTER_KEY) ?? window.localStorage.getItem(FILTER_KEY_OLD);
             if (v === "all" || GAMES.some((g) => g.id === v)) return v as Filter;
         } catch {
             // Sin almacenamiento (modo privado, etc.): todas.
@@ -28,6 +29,7 @@
         filter = f;
         try {
             window.localStorage.setItem(FILTER_KEY, f);
+            window.localStorage.removeItem(FILTER_KEY_OLD);
         } catch {
             // No se recuerda, pero el filtro funciona igual.
         }

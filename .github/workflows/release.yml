@@ -81,6 +81,18 @@ jobs:
       - name: Dependencias del frontend
         run: npm ci
 
+      # Notas del Release y del aviso de actualización en la app, sacadas de la
+      # sección de la versión en CHANGELOG.md (scripts/release-notes.mjs).
+      - name: Notas del Release (desde CHANGELOG.md)
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo 'body<<NOTAS_FIN'
+            node scripts/release-notes.mjs "${GITHUB_REF_NAME}"
+            echo 'NOTAS_FIN'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Compilar (y Release en borrador si es un tag)
         uses: tauri-apps/tauri-action@v0
         env:
@@ -90,7 +102,7 @@ jobs:
         with:
           tagName: "${{ inputs.modulos && format('privado-modulos-{0}', github.run_number) || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}"
           releaseName: "${{ inputs.modulos && format('PRIVADO - con módulos (playit + IA) - NO PUBLICAR - corrida {0}', github.run_number) || format('AnvilCraft Panel {0}', github.ref_name) }}"
-          releaseBody: "${{ inputs.modulos && 'Compilación PRIVADA con los módulos agent-bridge e internet-playit. NO PUBLICAR: las apps instaladas se actualizarían a esta versión. No trae latest.json.' || 'Cambios: ver CHANGELOG.md. Windows: el instalador .exe. Linux: el .AppImage (darle permiso de ejecución) o el .deb.' }}"
+          releaseBody: "${{ inputs.modulos && 'Compilación PRIVADA con los módulos agent-bridge e internet-playit. NO PUBLICAR: las apps instaladas se actualizarían a esta versión. No trae latest.json.' || steps.notes.outputs.body }}"
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: "${{ !inputs.modulos }}"

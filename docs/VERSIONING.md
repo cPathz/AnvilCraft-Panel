@@ -127,6 +127,20 @@ git tag v0.1.15
 git push origin main --follow-tags
 ```
 
+### Notas de la actualización (salen del CHANGELOG)
+
+El workflow arma el texto del Release y el aviso de actualización de la app
+con `scripts/release-notes.mjs`, a partir de la sección `## <versión> — fecha`
+del `CHANGELOG.md`:
+
+- **Lo que se ve en la app:** el párrafo o la lista que va **entre el título de
+  la versión y el primer `###`**. Escribirlo corto, en palabras del usuario y
+  sin Markdown raro (la app lo muestra como texto plano).
+- **En la página del Release:** la sección completa y cómo descargar.
+- Si la versión no tiene sección, sale un texto genérico (el build no falla).
+
+Probarlo antes de etiquetar: `node scripts/release-notes.mjs 0.2.4`.
+
 ## 🤖 Integración con CI (recomendado)
 
 Agregar un GitHub Action que falle si las versiones no están sincronizadas:

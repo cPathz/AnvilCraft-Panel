@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## 0.2.3 — 2026-12-09
 
-Linux: la ventana ya no sale en blanco con GPUs Intel viejas en Wayland, y la
-app no queda colgada si muere la página. Nombres internos de AnvilFork a
-AnvilCraft.
+- Linux: la ventana ya no sale en blanco con GPUs Intel viejas (Wayland).
+- Linux: el medidor de RAM ya no marca de más.
+- Linux: si la página falla, la app se cierra en vez de quedar colgada.
 
 ### Fixed (Linux)
 - **Medidor de RAM inflado** (la T440p mostraba 72.7 GB con 15.5 GB de RAM):

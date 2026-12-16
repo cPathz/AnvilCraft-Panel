@@ -10,13 +10,14 @@ All notable changes to this project will be documented in this file.
 - **Diseño de networks de Minecraft** (proxy Velocity + varios servidores):
   `docs/NETWORK.md`. Solo diseño; el dummy de la interfaz no está en el repo.
 
+### Fixed
+- **Título de la ventana:** al arrancar, la consola mostraba
+  `Refined title failed: window.set_title not allowed` (desde la 0.2.0): faltaba
+  el permiso `core:window:allow-set-title` en
+  `src-tauri/capabilities/default.json`. Sin él, la versión de Microsoft Store
+  no ponía su título propio.
+
 ### Pendiente
-- **Título de la ventana:** al arrancar, la consola muestra
-  `Refined title failed: window.set_title not allowed` porque falta el
-  permiso `core:window:allow-set-title` en `src-tauri/capabilities/default.json`
-  (viene desde la 0.2.0). Sin efecto visible en la versión normal: el título
-  sale de la configuración. Solo la versión de Microsoft Store pierde su título
-  propio. Arreglo: agregar ese permiso (una línea).
 - **Networks:** que Luis revise el dummy y decidir las fases (ver
   `docs/NETWORK.md` §7).
 

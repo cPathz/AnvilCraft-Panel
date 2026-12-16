@@ -9,6 +9,8 @@
 
 Built with **Tauri v2** (Rust) and **SvelteKit**. Available in English and Spanish.
 
+**Website:** https://anvilcraft.corpmore.com/
+
 **Join our Discord community:** https://discord.gg/4BcbbgBQRP
 
 <p align="center">

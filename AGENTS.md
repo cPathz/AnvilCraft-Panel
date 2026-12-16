@@ -28,6 +28,7 @@ tModLoader). Reemplaza los `.bat` sueltos.
 | Internet (túneles con playit) | Módulo opcional | `docs/TUNELES.md` §8 |
 | Bridge para IA | Módulo opcional | `docs/AGENT_BRIDGE.md`, `docs/AGENT_MCP.md` |
 | Copias de mundos | Hecho (Terraria) | `docs/COPIAS_MUNDOS.md` |
+| Networks de Minecraft (proxy Velocity + servidores) | Diseño; dummy de la interfaz solo local | `docs/NETWORK.md` |
 | Visión general y problemas conocidos | — | `docs/REVISION_GENERAL.md` |
 
 Cada área nueva empieza con un documento de diseño en `docs/` antes de codear.
